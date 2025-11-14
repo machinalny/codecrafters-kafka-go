@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"fmt"
 	"net"
 	"os"
@@ -9,6 +10,67 @@ import (
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
+
+func decodeInt32(bytes []byte) int32 {
+	return int32(binary.BigEndian.Uint32(bytes))
+}
+
+func decodeInt16(bytes []byte) int16 {
+	return int16(binary.BigEndian.Uint16(bytes))
+}
+
+func readKafkaHeader(conn net.Conn) KafkaHeader {
+	requestApiKey, err := readExact(conn, 2)
+	if err != nil {
+		fmt.Println("Unable to read requestApiKey")
+		os.Exit(1)
+	}
+	requestApiKeyDecoded := decodeInt16(requestApiKey)
+	requestApiVersion, err := readExact(conn, 2)
+	if err != nil {
+		fmt.Println("Unable to read requestApiVersion")
+		os.Exit(1)
+	}
+	requestApiVersionDecoded := decodeInt16(requestApiVersion)
+	correlationId, err := readExact(conn, 4)
+	if err != nil {
+		fmt.Println("Unable to read correlationId")
+		os.Exit(1)
+	}
+	correlationIdDecoded := decodeInt32(correlationId)
+	return KafkaHeader{
+		request_api_key_int_16: requestApiKey,
+		request_api_key_decoded: requestApiKeyDecoded,
+		request_api_version_int_16: requestApiVersion,
+		request_api_version_decoded: requestApiVersionDecoded,
+		correlation_id_int_32: correlationId,
+		correlation_id_decoded: correlationIdDecoded,
+		client_id: "",
+		tab_buffer: "",
+	}
+}
+
+func readKafkaMessage(conn net.Conn) KafkaMessage {
+	messageSize, err := readExact(conn, 4)
+	if err != nil {
+		fmt.Println("Unable to read messageSize")
+		os.Exit(1)
+	}
+	messageSizeDecoded := decodeInt32(messageSize)
+	return KafkaMessage{
+		message_size: messageSize,
+		message_size_decoded: messageSizeDecoded,
+		header: readKafkaHeader(conn),
+		body: "",
+	}
+
+}
+
+func readExact(conn net.Conn, n int) ([]byte, error) {
+	buf := make([]byte, n)
+	_, err := conn.Read(buf)
+	return buf, err
+}
 
 func main() {
 	// You can use print statements as follows for debugging, they'll be visible when running tests.
@@ -26,14 +88,11 @@ func main() {
 		fmt.Println("Error accepting connection: ", err.Error())
 		os.Exit(1)
 	}
-	var data []byte
-	bytesRead, err := connection.Read(data)
-	if err != nil {
-		fmt.Println("Failed to read data from connection")
-		os.Exit(1)
-	}
-	fmt.Println(bytesRead)
-	fmt.Println(data)
+	kafkaMessage := readKafkaMessage(connection)
+	fmt.Println(kafkaMessage)
+	var response []byte
+	response = append(response, kafkaMessage.message_size...)
+	response = append(response, kafkaMessage.header.correlation_id_int_32...)
 
-	connection.Write([]byte{0, 0, 0, 0, 0, 0, 0, 7})
+	connection.Write(response)
 }
