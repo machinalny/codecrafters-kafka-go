@@ -21,9 +21,19 @@ func main() {
 		fmt.Println("Failed to bind to port 9092")
 		os.Exit(1)
 	}
-	_, err = l.Accept()
+	connection, err := l.Accept()
 	if err != nil {
 		fmt.Println("Error accepting connection: ", err.Error())
 		os.Exit(1)
 	}
+	var data []byte
+	bytesRead, err := connection.Read(data)
+	if err != nil {
+		fmt.Println("Failed to read data from connection")
+		os.Exit(1)
+	}
+	fmt.Println(bytesRead)
+	fmt.Println(data)
+
+	connection.Write([]byte{0, 0, 0, 0, 0, 0, 0, 7})
 }
