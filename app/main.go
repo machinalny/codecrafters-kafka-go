@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -11,21 +10,6 @@ import (
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
-
-func decodeInt32(bytes []byte) int32 {
-	return int32(binary.BigEndian.Uint32(bytes))
-}
-
-func decodeInt16(bytes []byte) int16 {
-	return int16(binary.BigEndian.Uint16(bytes))
-}
-
-func encodeInt16(value int16) []byte {
-	buf := make([]byte, 2)
-
-	binary.BigEndian.PutUint16(buf, uint16(value))
-	return buf
-}
 
 func readKafkaHeader(conn net.Conn) KafkaHeader {
 	requestApiKey, err := readExact(conn, 2)
@@ -80,24 +64,34 @@ func readExact(conn net.Conn, n int) ([]byte, error) {
 	return buf, err
 }
 
-func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponse, error) {
+func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 	if kafkaMessage.header.request_api_version_decoded > 4 || kafkaMessage.header.request_api_version_decoded < 0 {
-		return KafkaResponse{
-			kafkaMessage.message_size,
+		return KafkaResponseDecoded{
 			kafkaMessage.message_size_decoded,
-			kafkaMessage.header.correlation_id_int_32,
 			kafkaMessage.header.correlation_id_decoded,
-			encodeInt16(35),
 			int16(35),
+			[]ApiKey{
+				ApiKey{
+					18,
+					0,
+					4,
+				},
+			},
+			0,
 		}, errors.New("unsupported version")
 	}
-	return KafkaResponse{
-		kafkaMessage.message_size,
+	return KafkaResponseDecoded{
 		kafkaMessage.message_size_decoded,
-		kafkaMessage.header.correlation_id_int_32,
 		kafkaMessage.header.correlation_id_decoded,
-		encodeInt16(0),
 		int16(0),
+		[]ApiKey{
+			ApiKey{
+				18,
+				0,
+				4,
+			},
+		},
+		0,
 	}, nil
 }
 
@@ -120,6 +114,9 @@ func main() {
 	kafkaMessage := readKafkaMessage(connection)
 	fmt.Println(kafkaMessage)
 	kafkaResponse, _ := verifyVersion(kafkaMessage)
-	connection.Write(kafkaResponse.produce())
+	fmt.Println(kafkaResponse)
+
+	fmt.Println(kafkaResponse.encode())
+	connection.Write(kafkaResponse.encode().produce())
 
 }
