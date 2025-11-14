@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -17,6 +18,13 @@ func decodeInt32(bytes []byte) int32 {
 
 func decodeInt16(bytes []byte) int16 {
 	return int16(binary.BigEndian.Uint16(bytes))
+}
+
+func encodeInt16(value int16) []byte {
+	buf := make([]byte, 2)
+
+	binary.BigEndian.PutUint16(buf, uint16(value))
+	return buf
 }
 
 func readKafkaHeader(conn net.Conn) KafkaHeader {
@@ -39,14 +47,14 @@ func readKafkaHeader(conn net.Conn) KafkaHeader {
 	}
 	correlationIdDecoded := decodeInt32(correlationId)
 	return KafkaHeader{
-		request_api_key_int_16: requestApiKey,
-		request_api_key_decoded: requestApiKeyDecoded,
-		request_api_version_int_16: requestApiVersion,
+		request_api_key_int_16:      requestApiKey,
+		request_api_key_decoded:     requestApiKeyDecoded,
+		request_api_version_int_16:  requestApiVersion,
 		request_api_version_decoded: requestApiVersionDecoded,
-		correlation_id_int_32: correlationId,
-		correlation_id_decoded: correlationIdDecoded,
-		client_id: "",
-		tab_buffer: "",
+		correlation_id_int_32:       correlationId,
+		correlation_id_decoded:      correlationIdDecoded,
+		client_id:                   "",
+		tab_buffer:                  "",
 	}
 }
 
@@ -58,10 +66,10 @@ func readKafkaMessage(conn net.Conn) KafkaMessage {
 	}
 	messageSizeDecoded := decodeInt32(messageSize)
 	return KafkaMessage{
-		message_size: messageSize,
+		message_size:         messageSize,
 		message_size_decoded: messageSizeDecoded,
-		header: readKafkaHeader(conn),
-		body: "",
+		header:               readKafkaHeader(conn),
+		body:                 "",
 	}
 
 }
@@ -70,6 +78,27 @@ func readExact(conn net.Conn, n int) ([]byte, error) {
 	buf := make([]byte, n)
 	_, err := conn.Read(buf)
 	return buf, err
+}
+
+func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponse, error) {
+	if kafkaMessage.header.request_api_version_decoded > 4 || kafkaMessage.header.request_api_version_decoded < 0 {
+		return KafkaResponse{
+			kafkaMessage.message_size,
+			kafkaMessage.message_size_decoded,
+			kafkaMessage.header.correlation_id_int_32,
+			kafkaMessage.header.correlation_id_decoded,
+			encodeInt16(35),
+			int16(35),
+		}, errors.New("unsupported version")
+	}
+	return KafkaResponse{
+		kafkaMessage.message_size,
+		kafkaMessage.message_size_decoded,
+		kafkaMessage.header.correlation_id_int_32,
+		kafkaMessage.header.correlation_id_decoded,
+		encodeInt16(0),
+		int16(0),
+	}, nil
 }
 
 func main() {
@@ -90,9 +119,7 @@ func main() {
 	}
 	kafkaMessage := readKafkaMessage(connection)
 	fmt.Println(kafkaMessage)
-	var response []byte
-	response = append(response, kafkaMessage.message_size...)
-	response = append(response, kafkaMessage.header.correlation_id_int_32...)
+	kafkaResponse, _ := verifyVersion(kafkaMessage)
+	connection.Write(kafkaResponse.produce())
 
-	connection.Write(response)
 }
