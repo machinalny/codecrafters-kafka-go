@@ -66,7 +66,7 @@ func (k KafkaResponse) decode() KafkaResponseDecoded {
 	if err != nil {
 		fmt.Println("error")
 	}
-	array_size_decoded, _, _ := readVarint(array_size)
+	array_size_decoded, _, _ := readKafkaVarint(array_size)
 	for range array_size_decoded {
 		apiData := make([]byte, 7)
 		apiKeys = append(apiKeys, ApiKey{
@@ -97,7 +97,7 @@ func (a ApiKey) encode() []byte {
 
 func (k KafkaResponseDecoded) encode() KafkaResponse {
 	var apiVersionsArray []byte
-	apiVersionsArray = append(apiVersionsArray, writeVarint(len(k.api_key_array) + 1)...)
+	apiVersionsArray = append(apiVersionsArray, writeKafkaVarint(len(k.api_key_array)+1)...)
 	fmt.Printf("Array length %d\n", len(k.api_key_array))
 	fmt.Printf("Encoded value %+v\n", apiVersionsArray)
 	for _, apiKey := range k.api_key_array {

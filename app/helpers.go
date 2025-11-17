@@ -26,18 +26,18 @@ func encodeInt32(value int32) []byte {
 	return buf
 }
 
-func writeVarint(value int) []byte {
+func writeKafkaVarint(value int) []byte {
 	buf := make([]byte, binary.MaxVarintLen64)
 	n := binary.PutUvarint(buf, uint64(value))
 	return buf[:n]
 }
 
-func readVarint(data []byte) (int64, int, error) {
-    reader := bytes.NewReader(data)
-    value, err := binary.ReadUvarint(reader)
-    if err != nil {
-        return 0, 0, err
-    }
-    bytesRead := len(data) - reader.Len()
-    return int64(value), bytesRead, nil
+func readKafkaVarint(data []byte) (int64, int, error) {
+	reader := bytes.NewReader(data)
+	value, err := binary.ReadUvarint(reader)
+	if err != nil {
+		return 0, 0, err
+	}
+	bytesRead := len(data) - reader.Len()
+	return int64(value), bytesRead, nil
 }
