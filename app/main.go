@@ -98,16 +98,15 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 func Server(receivedConn chan net.Conn) {
 	conn := <-receivedConn
 
-	for {
-		kafkaMessage := readKafkaMessage(conn)
-		fmt.Println(kafkaMessage)
-		kafkaResponse, _ := verifyVersion(kafkaMessage)
-		fmt.Println(kafkaResponse)
+	// for {
+	kafkaMessage := readKafkaMessage(conn)
+	fmt.Println(kafkaMessage)
+	kafkaResponse, _ := verifyVersion(kafkaMessage)
+	fmt.Println(kafkaResponse)
 
-		fmt.Println(kafkaResponse.encode())
-		conn.Write(kafkaResponse.encode().produce())
-	}
-
+	fmt.Printf("Response %+v", kafkaResponse)
+	conn.Write(kafkaResponse.encode().produce())
+	// }
 	<-receivedConn
 }
 
@@ -133,10 +132,10 @@ func Serve() {
 		close(receivedConn)
 	}
 
-	if err != nil {
-		fmt.Println("Error accepting connection: ", err.Error())
-		os.Exit(1)
-	}
+	// if err != nil {
+	// 	fmt.Println("Error accepting connection: ", err.Error())
+	// 	os.Exit(1)
+	// }
 }
 
 var exit = make(chan bool)
