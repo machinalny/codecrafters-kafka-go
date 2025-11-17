@@ -56,7 +56,7 @@ func readKafkaBody(conn net.Conn, kafkaMessage KafkaMessage) string {
 func readKafkaMessage(conn net.Conn) (KafkaMessage, error) {
 	messageSize, err := readExact(conn, 4)
 	if err != nil {
-		return KafkaMessage{}, err  // Return error instead of os.Exit
+		return KafkaMessage{}, err // Return error instead of os.Exit
 	}
 	messageSizeDecoded := decodeInt32(messageSize)
 	fmt.Printf("Received message Size %d\n", messageSizeDecoded)
@@ -106,6 +106,11 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 				18,
 				0,
 				4,
+			},
+			{
+				75,
+				0,
+				0,
 			},
 		},
 		0,
