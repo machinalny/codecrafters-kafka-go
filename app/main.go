@@ -43,18 +43,28 @@ func readKafkaHeader(conn net.Conn) KafkaHeader {
 	}
 }
 
+func readKafkaBody(conn net.Conn, kafkaMessage KafkaMessage) string {
+	bodySize := kafkaMessage.message_size_decoded - 10 // Subtract header size
+	body, err := readExact(conn, int(bodySize))
+	if err != nil {
+		fmt.Println("Unable to read body")
+		os.Exit(1)
+	}
+	return string(body)
+}
+
 func readKafkaMessage(conn net.Conn) (KafkaMessage, error) {
 	messageSize, err := readExact(conn, 4)
-	fmt.Printf("Received message Size %v\n", messageSize)
 	if err != nil {
 		return KafkaMessage{}, err  // Return error instead of os.Exit
 	}
 	messageSizeDecoded := decodeInt32(messageSize)
+	fmt.Printf("Received message Size %d\n", messageSizeDecoded)
 	return KafkaMessage{
 		message_size:         messageSize,
 		message_size_decoded: messageSizeDecoded,
 		header:               readKafkaHeader(conn),
-		body:                 "",
+		body:                 readKafkaBody(conn, KafkaMessage{message_size_decoded: messageSizeDecoded}),
 	}, nil
 
 }
@@ -73,7 +83,7 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 			kafkaMessage.header.correlation_id_decoded,
 			int16(35),
 			[]ApiKey{
-				ApiKey{
+				{
 					18,
 					0,
 					4,
@@ -87,7 +97,7 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 		kafkaMessage.header.correlation_id_decoded,
 		int16(0),
 		[]ApiKey{
-			ApiKey{
+			{
 				18,
 				0,
 				4,
