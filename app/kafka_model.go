@@ -97,8 +97,8 @@ func (a ApiKey) encode() []byte {
 
 func (k KafkaResponseDecoded) encode() KafkaResponse {
 	var apiVersionsArray []byte
-	apiVersionsArray = append(apiVersionsArray, writeKafkaVarint(len(k.api_key_array))...)
-	fmt.Printf("Array length %d\n", len(k.api_key_array))
+	apiVersionsArray = append(apiVersionsArray, writeKafkaVarint(len(k.api_key_array) + 1)...)
+	fmt.Printf("Array length! %d\n", len(k.api_key_array))
 	fmt.Printf("Encoded value %+v\n", apiVersionsArray)
 	for _, apiKey := range k.api_key_array {
 		apiVersionsArray = append(apiVersionsArray, apiKey.encode()...)
