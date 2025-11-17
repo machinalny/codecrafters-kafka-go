@@ -116,11 +116,11 @@ func Server(receivedConn chan net.Conn) {
 			fmt.Println("Client closed connection")
 			break
 		}
-		fmt.Println(kafkaMessage)
+		fmt.Printf("Incoming %+v\n", kafkaMessage)
 		kafkaResponse, _ := verifyVersion(kafkaMessage)
 		fmt.Println(kafkaResponse)
 
-		fmt.Printf("Response %+v", kafkaResponse)
+		fmt.Printf("Response %+v\n", kafkaResponse)
 		conn.Write(kafkaResponse.encode().produce())
 	}
 	conn.Close()
