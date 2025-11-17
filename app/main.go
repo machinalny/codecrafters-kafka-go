@@ -112,6 +112,8 @@ func Server(receivedConn chan net.Conn) {
 
 	for {
 		kafkaMessage, err := readKafkaMessage(conn)
+		// CLEAR UP READ BUFFER
+		_, _ = readExact(conn, int(kafkaMessage.message_size_decoded))
 		if err == io.EOF {
 			fmt.Println("Client closed connection")
 			break
