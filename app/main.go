@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 )
@@ -42,11 +43,10 @@ func readKafkaHeader(conn net.Conn) KafkaHeader {
 	}
 }
 
-func readKafkaMessage(conn net.Conn) KafkaMessage {
+func readKafkaMessage(conn net.Conn) (KafkaMessage, error) {
 	messageSize, err := readExact(conn, 4)
 	if err != nil {
-		fmt.Println("Unable to read messageSize")
-		os.Exit(1)
+		return KafkaMessage{}, err  // Return error instead of os.Exit
 	}
 	messageSizeDecoded := decodeInt32(messageSize)
 	return KafkaMessage{
@@ -54,7 +54,7 @@ func readKafkaMessage(conn net.Conn) KafkaMessage {
 		message_size_decoded: messageSizeDecoded,
 		header:               readKafkaHeader(conn),
 		body:                 "",
-	}
+	}, nil
 
 }
 
@@ -98,15 +98,21 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 func Server(receivedConn chan net.Conn) {
 	conn := <-receivedConn
 
-	// for {
-	kafkaMessage := readKafkaMessage(conn)
-	fmt.Println(kafkaMessage)
-	kafkaResponse, _ := verifyVersion(kafkaMessage)
-	fmt.Println(kafkaResponse)
+	for {
+		kafkaMessage, err := readKafkaMessage(conn)
+		if err == io.EOF {
+			fmt.Println("Client closed connection")
+			break
+		}
+		fmt.Println(kafkaMessage)
+		kafkaResponse, _ := verifyVersion(kafkaMessage)
+		fmt.Println(kafkaResponse)
 
-	fmt.Printf("Response %+v", kafkaResponse)
-	conn.Write(kafkaResponse.encode().produce())
-	// }
+		fmt.Printf("Response %+v", kafkaResponse)
+		conn.Write(kafkaResponse.encode().produce())
+		
+	}
+	conn.Close()
 	<-receivedConn
 }
 
