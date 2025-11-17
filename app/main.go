@@ -45,6 +45,7 @@ func readKafkaHeader(conn net.Conn) KafkaHeader {
 
 func readKafkaMessage(conn net.Conn) (KafkaMessage, error) {
 	messageSize, err := readExact(conn, 4)
+	fmt.Printf("Received message Size %v\n", messageSize)
 	if err != nil {
 		return KafkaMessage{}, err  // Return error instead of os.Exit
 	}
@@ -65,6 +66,7 @@ func readExact(conn net.Conn, n int) ([]byte, error) {
 }
 
 func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
+	fmt.Printf("Version received %d\n", kafkaMessage.header.request_api_version_decoded)
 	if kafkaMessage.header.request_api_version_decoded > 4 || kafkaMessage.header.request_api_version_decoded < 0 {
 		return KafkaResponseDecoded{
 			kafkaMessage.message_size_decoded,
@@ -110,7 +112,6 @@ func Server(receivedConn chan net.Conn) {
 
 		fmt.Printf("Response %+v", kafkaResponse)
 		conn.Write(kafkaResponse.encode().produce())
-		
 	}
 	conn.Close()
 	<-receivedConn
