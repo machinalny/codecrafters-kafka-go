@@ -88,6 +88,11 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 					0,
 					4,
 				},
+				{
+					75,
+					0,
+					0,
+				},
 			},
 			0,
 		}, errors.New("unsupported version")
