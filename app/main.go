@@ -95,28 +95,55 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 	}, nil
 }
 
-func main() {
-	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	fmt.Println("Logs from your program will appear here!")
+func Server(receivedConn chan net.Conn) {
+	conn := <-receivedConn
 
-	// TODO: Uncomment the code below to pass the first stage
+	for {
+		kafkaMessage := readKafkaMessage(conn)
+		fmt.Println(kafkaMessage)
+		kafkaResponse, _ := verifyVersion(kafkaMessage)
+		fmt.Println(kafkaResponse)
+
+		fmt.Println(kafkaResponse.encode())
+		conn.Write(kafkaResponse.encode().produce())
+	}
+
+	<-receivedConn
+}
+
+func Serve() {
+	fmt.Println("Kafka server started!")
 
 	l, err := net.Listen("tcp", "0.0.0.0:9092")
 	if err != nil {
 		fmt.Println("Failed to bind to port 9092")
 		os.Exit(1)
 	}
-	connection, err := l.Accept()
+
+	for {
+		conn, err := l.Accept()
+		fmt.Println("Accepting connections from " + conn.RemoteAddr().String())
+		if err != nil {
+			fmt.Println("Error accepting connection: ", err.Error())
+			os.Exit(1)
+		}
+		receivedConn := make(chan net.Conn)
+		go Server(receivedConn)
+		receivedConn <- conn
+		close(receivedConn)
+	}
+
 	if err != nil {
 		fmt.Println("Error accepting connection: ", err.Error())
 		os.Exit(1)
 	}
-	kafkaMessage := readKafkaMessage(connection)
-	fmt.Println(kafkaMessage)
-	kafkaResponse, _ := verifyVersion(kafkaMessage)
-	fmt.Println(kafkaResponse)
+}
 
-	fmt.Println(kafkaResponse.encode())
-	connection.Write(kafkaResponse.encode().produce())
+var exit = make(chan bool)
 
+func main() {
+
+	go Serve()
+	<-exit
+	fmt.Println("Done")
 }
