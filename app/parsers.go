@@ -133,17 +133,25 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 }
 
 func parseRecord(data []byte, recordLenght int) (Record, error) {
-	attributes := int8(data[0])
+	offset := 0
+	attributes := int8(data[offset])
+	offset++
 	fmt.Printf("Attributes %v", attributes)
-	timestampDelta, bytesRead, _ := readKafkaVarint(data[1:])
-	offsetDelta, bytesRead, _ := readKafkaVarint(data[1+bytesRead:])
-	keyLength, keyBytesRead, _ := readKafkaVarint(data[1+bytesRead:])
+	timestampDelta, bytesRead, _ := readKafkaVarint(data[offset:])
+
+	offset += bytesRead
+	offsetDelta, bytesRead, _ := readKafkaVarint(data[offset:])
+	offset += bytesRead
+	keyLength, keyBytesRead, _ := readKafkaVarint(data[offset:])
+	offset += keyBytesRead
 	var key []byte
 	if keyLength > 0 {
-		key = data[1+bytesRead+keyBytesRead : 1+bytesRead+keyBytesRead+int(keyLength)]
+		key = data[offset : offset+int(keyLength)]
 	} 
-	valueOffset := 1 + bytesRead + keyBytesRead + int(keyLength)
-	fmt.Print(data)
+	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d\n",
+		attributes, timestampDelta, offsetDelta, keyLength)
+	fmt.Printf("DATA LEFT %v", data[offset:])
+	valueOffset := offset + int(keyLength)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[valueOffset:])
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
 		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
