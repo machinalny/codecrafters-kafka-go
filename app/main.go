@@ -6,83 +6,23 @@ import (
 	"io"
 	"net"
 	"os"
+
+	"github.com/google/uuid"
 )
 
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
 
-func readKafkaHeader(conn net.Conn) KafkaHeader {
-	requestApiKey, err := readExact(conn, 2)
-	if err != nil {
-		fmt.Println("Unable to read requestApiKey")
-		os.Exit(1)
-	}
-	requestApiKeyDecoded := decodeInt16(requestApiKey)
-	requestApiVersion, err := readExact(conn, 2)
-	if err != nil {
-		fmt.Println("Unable to read requestApiVersion")
-		os.Exit(1)
-	}
-	requestApiVersionDecoded := decodeInt16(requestApiVersion)
-	correlationId, err := readExact(conn, 4)
-	if err != nil {
-		fmt.Println("Unable to read correlationId")
-		os.Exit(1)
-	}
-	correlationIdDecoded := decodeInt32(correlationId)
-	return KafkaHeader{
-		request_api_key_int_16:      requestApiKey,
-		request_api_key_decoded:     requestApiKeyDecoded,
-		request_api_version_int_16:  requestApiVersion,
-		request_api_version_decoded: requestApiVersionDecoded,
-		correlation_id_int_32:       correlationId,
-		correlation_id_decoded:      correlationIdDecoded,
-		client_id:                   "",
-		tab_buffer:                  "",
-	}
-}
-
-func readKafkaBody(conn net.Conn, kafkaMessage KafkaMessage) string {
-	bodySize := kafkaMessage.message_size_decoded - 10 // Subtract header size
-	body, err := readExact(conn, int(bodySize))
-	if err != nil {
-		fmt.Println("Unable to read body")
-		os.Exit(1)
-	}
-	return string(body)
-}
-
-func readKafkaMessage(conn net.Conn) (KafkaMessage, error) {
-	messageSize, err := readExact(conn, 4)
-	if err != nil {
-		return KafkaMessage{}, err // Return error instead of os.Exit
-	}
-	messageSizeDecoded := decodeInt32(messageSize)
-	fmt.Printf("Received message Size %d\n", messageSizeDecoded)
-	return KafkaMessage{
-		message_size:         messageSize,
-		message_size_decoded: messageSizeDecoded,
-		header:               readKafkaHeader(conn),
-		body:                 readKafkaBody(conn, KafkaMessage{message_size_decoded: messageSizeDecoded}),
-	}, nil
-
-}
-
-func readExact(conn net.Conn, n int) ([]byte, error) {
-	buf := make([]byte, n)
-	_, err := conn.Read(buf)
-	return buf, err
-}
-
-func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
-	fmt.Printf("Version received %d\n", kafkaMessage.header.request_api_version_decoded)
-	if kafkaMessage.header.request_api_version_decoded > 4 || kafkaMessage.header.request_api_version_decoded < 0 {
-		return KafkaResponseDecoded{
-			kafkaMessage.message_size_decoded,
-			kafkaMessage.header.correlation_id_decoded,
-			int16(35),
-			[]ApiKey{
+func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4, error) {
+	fmt.Printf("Version received %d\n", apiVersionRequest.Header.ApiVersion)
+	if apiVersionRequest.Header.ApiVersion > 4 || apiVersionRequest.Header.ApiVersion < 0 {
+		return ApiVersionsResponseV4{
+			BaseResponse: BaseResponse{
+				CorrelationId: apiVersionRequest.Header.CorrelationId,
+				ErrorCode:     35,
+			},
+			ApiKeys: []ApiKey{
 				{
 					18,
 					0,
@@ -94,14 +34,15 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 					0,
 				},
 			},
-			0,
+			ThrottleTimeMs: 0,
 		}, errors.New("unsupported version")
 	}
-	return KafkaResponseDecoded{
-		kafkaMessage.message_size_decoded,
-		kafkaMessage.header.correlation_id_decoded,
-		int16(0),
-		[]ApiKey{
+	return ApiVersionsResponseV4{
+		BaseResponse: BaseResponse{
+			CorrelationId: apiVersionRequest.Header.CorrelationId,
+			ErrorCode:     0,
+		},
+		ApiKeys: []ApiKey{
 			{
 				18,
 				0,
@@ -113,27 +54,64 @@ func verifyVersion(kafkaMessage KafkaMessage) (KafkaResponseDecoded, error) {
 				0,
 			},
 		},
-		0,
+		ThrottleTimeMs: 0,
 	}, nil
+}
+
+func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (DescribeTopicPartitions, error) {
+	var responseTopics []Topic
+	for _, topic := range describeTopicParitions.Topics {
+		fmt.Printf("Requested topic partitions for topic: %s\n", topic)
+		responseTopics = append(responseTopics, Topic{
+			TopicName: topic,
+			ErrorCode: 3, // Unknown Topic or Partition
+			TopicID: uuid.UUID{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+			IsInternal: false,
+			PartitionsArray: 0,
+			TopicAuthorizedOperations: 0,})
+	}
+	// For simplicity, we return an empty response here.
+	return DescribeTopicPartitions{
+		BaseResponse: BaseResponse{
+			CorrelationId: describeTopicParitions.Header.CorrelationId,
+			ErrorCode:     3,
+		},
+		Topics: responseTopics,
+		NextCursor: 0xff,
+	}, nil
+}
+
+func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
+	switch k := kafkaRequest.(type) {
+	case ApiVersionsRequest:
+		fmt.Println("Processing ApiVersionsRequest")
+		kafkaResponse, _ := verifyVersion(k)
+		fmt.Printf("Response %+v\n", kafkaResponse)
+		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
+		conn.Write(kafkaResponse.Encode())
+	case DescribeTopicPartitionsRequest:
+		fmt.Println("Processing DescribeTopicPartitionsRequest")
+		kafkaResponse, _ := listParitions(k)
+		fmt.Printf("Response %+v\n", kafkaResponse)
+		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
+		conn.Write(kafkaResponse.Encode())
+	default:
+		fmt.Println("Unknown Kafka request type")
+	}
 }
 
 func Server(receivedConn chan net.Conn) {
 	conn := <-receivedConn
 
 	for {
-		kafkaMessage, err := readKafkaMessage(conn)
-		// CLEAR UP READ BUFFER
-		_, _ = readExact(conn, int(kafkaMessage.message_size_decoded))
+		_, err := readExact(conn, 4)
 		if err == io.EOF {
 			fmt.Println("Client closed connection")
 			break
 		}
-		fmt.Printf("Incoming %+v\n", kafkaMessage)
-		kafkaResponse, _ := verifyVersion(kafkaMessage)
-		fmt.Println(kafkaResponse)
-
-		fmt.Printf("Response %+v\n", kafkaResponse)
-		conn.Write(kafkaResponse.encode().produce())
+		kafkaHeader := readKafkaRequestHeader(conn)
+		kafkaMessage := readKafkaRequest(conn, kafkaHeader)
+		processKafkaRequest(kafkaMessage, conn)
 	}
 	conn.Close()
 	<-receivedConn

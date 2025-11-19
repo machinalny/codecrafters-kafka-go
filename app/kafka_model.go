@@ -1,9 +1,55 @@
 package main
 
-import (
-	"bytes"
-	"fmt"
-)
+import "github.com/google/uuid"
+
+type KafkaResponseEncoder interface {
+	Encode() []byte
+	GetCorrelationId() int32
+}
+
+type KafkaRequest interface {
+	GetHeader() KafkaRequestHeader
+}
+
+type BaseRequest struct {
+	Header KafkaRequestHeader
+}
+
+type KafkaRequestHeader struct {
+	ApiKey        int16
+	ApiVersion    int16
+	CorrelationId int32
+	ClientId      string
+}
+
+type NoopKafkaRequest struct {
+	BaseRequest
+}
+
+func (r NoopKafkaRequest) GetHeader() KafkaRequestHeader {
+	return r.Header
+}
+
+type DescribeTopicPartitionsRequest struct {
+	BaseRequest
+	Topics     []string
+	ResponsePartitionLimit int32
+	NextCursor byte
+}
+
+func (r DescribeTopicPartitionsRequest) GetHeader() KafkaRequestHeader {
+	return r.Header
+}
+
+type ApiVersionsRequest struct {
+	BaseRequest
+	ClientId string
+	ClientSoftwareVersion string	
+}
+
+func (r ApiVersionsRequest) GetHeader() KafkaRequestHeader {
+	return r.Header
+}
 
 type KafkaHeader struct {
 	request_api_key_int_16      []byte
@@ -16,12 +62,43 @@ type KafkaHeader struct {
 	tab_buffer                  string
 }
 
-type KafkaResponse struct {
-	message_size_int_32    []byte
-	correlation_id_int_32  []byte
-	error_code_int_16      []byte
-	api_versions_array     []byte
-	throttle_time_ms_int32 []byte
+type KafkaMessage struct {
+	message_size         []byte
+	message_size_decoded int32
+	header               KafkaHeader
+	body                 string
+}
+
+func (b BaseResponse) GetCorrelationId() int32 {
+	return b.CorrelationId
+}
+
+type BaseResponse struct {
+	CorrelationId int32
+	ErrorCode     int16
+}
+
+type ApiVersionsResponseV4 struct {
+	BaseResponse
+	ApiKeys        []ApiKey
+	ThrottleTimeMs int32
+}
+
+func (r ApiVersionsResponseV4) Encode() []byte {
+	var response []byte
+	response = append(response, encodeInt32(r.CorrelationId)...)
+	response = append(response, encodeInt16(r.ErrorCode)...)
+
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(r.ApiKeys)+1)...)
+	for _, apiKey := range r.ApiKeys {
+		response = append(response, apiKey.encode()...)
+	}
+	response = append(response, encodeInt32(r.ThrottleTimeMs)...)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	// Prepend message size
+	return append(encodeInt32(int32(len(response))), response...)
 }
 
 type ApiKey struct {
@@ -30,60 +107,55 @@ type ApiKey struct {
 	max_version int16
 }
 
-type KafkaResponseDecoded struct {
-	message_size     int32
-	correlation_id   int32
-	error_code       int16
-	api_key_array    []ApiKey
-	throttle_time_ms int32
+type DescribeTopicPartitions struct {
+	BaseResponse
+	ThrottleTimeMs int32
+	Topics         []Topic
+	NextCursor     byte
 }
 
-type KafkaMessage struct {
-	message_size         []byte
-	message_size_decoded int32
-	header               KafkaHeader
-	body                 string
-}
-
-func (k KafkaResponse) produce() []byte {
+func (r DescribeTopicPartitions) Encode() []byte {
 	var response []byte
-	response = append(response, k.correlation_id_int_32...)
-	response = append(response, k.error_code_int_16...)
-	response = append(response, k.api_versions_array...)
-	response = append(response, k.throttle_time_ms_int32...)
+	response = append(response, encodeInt32(r.CorrelationId)...)
 	response = append(response, 0x00) // TAG_BUFFER
-	response = append(encodeInt32(int32(len(response))), response...)
-	return response
+
+	response = append(response, encodeInt32(r.ThrottleTimeMs)...)
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(r.Topics)+1)...)
+	for _, topic := range r.Topics {
+		response = append(response, topic.encode()...)
+	}
+	response = append(response, r.NextCursor)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	// Prepend message size
+	return append(encodeInt32(int32(len(response))), response...)
 }
 
-func (k KafkaResponse) decode() KafkaResponseDecoded {
-	// Decode array.
-	// First byte is size
-	var apiKeys []ApiKey
-	array_reader := bytes.NewReader(k.api_versions_array)
-	array_size := make([]byte, 1)
-	_, err := array_reader.Read(array_size)
-	if err != nil {
-		fmt.Println("error")
-	}
-	array_size_decoded, _, _ := readKafkaVarint(array_size)
-	for range array_size_decoded {
-		apiData := make([]byte, 7)
-		apiKeys = append(apiKeys, ApiKey{
-			decodeInt16(apiData[:2]),
-			decodeInt16(apiData[2:4]),
-			decodeInt16(apiData[4:6]),
-		})
-	}
+type Topic struct {
+	ErrorCode                 int16
+	TopicName                 string
+	TopicID                   uuid.UUID
+	IsInternal                bool
+	PartitionsArray           int
+	TopicAuthorizedOperations int32
+}
 
-	return KafkaResponseDecoded{
-		decodeInt32(k.message_size_int_32),
-		decodeInt32(k.correlation_id_int_32),
-		decodeInt16(k.error_code_int_16),
-		apiKeys,
-		decodeInt32(k.throttle_time_ms_int32),
+func (t Topic) encode() []byte {
+	var response []byte
+	response = append(response, encodeInt16(t.ErrorCode)...)
+	response = append(response, writeKafkaString(t.TopicName)...)
+	topicBytes := t.TopicID[:]
+	response = append(response, topicBytes...)
+	if t.IsInternal {
+		response = append(response, 0x01)
+	} else {
+		response = append(response, 0x00)
 	}
-
+	response = append(response, writeKafkaVarint(t.PartitionsArray)...)
+	response = append(response, encodeInt32(t.TopicAuthorizedOperations)...)
+	response = append(response, 0x00) // TAG_BUFFER
+	return response
 }
 
 func (a ApiKey) encode() []byte {
@@ -93,21 +165,4 @@ func (a ApiKey) encode() []byte {
 	response = append(response, encodeInt16(a.max_version)...)
 	response = append(response, 0x00) // TAG_BUFFER
 	return response
-}
-
-func (k KafkaResponseDecoded) encode() KafkaResponse {
-	var apiVersionsArray []byte
-	apiVersionsArray = append(apiVersionsArray, writeKafkaVarint(len(k.api_key_array) + 1)...)
-	fmt.Printf("Array length %d\n", len(k.api_key_array))
-	fmt.Printf("Encoded value %+v\n", apiVersionsArray)
-	for _, apiKey := range k.api_key_array {
-		apiVersionsArray = append(apiVersionsArray, apiKey.encode()...)
-	}
-	return KafkaResponse{
-		encodeInt32(k.message_size),
-		encodeInt32(k.correlation_id),
-		encodeInt16(k.error_code),
-		apiVersionsArray,
-		encodeInt32(k.throttle_time_ms),
-	}
 }
