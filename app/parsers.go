@@ -164,8 +164,8 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	maxTimestamp := decodeInt64(data[23:31])
 	producerId := decodeInt64(data[31:39])
 	producerEpoch := decodeInt16(data[39:41])
-	baseSequence := decodeInt32(data[40:44])
-	recordsLength := decodeInt32(data[44:48])
+	baseSequence := decodeInt32(data[41:45])
+	recordsLength := decodeInt32(data[45:49])
 	fmt.Printf("RecordBatch details - CRC: %d, Attributes: %d, LastOffsetDelta: %d, FirstTimestamp: %d, MaxTimestamp: %d, ProducerId: %d, ProducerEpoch: %d, BaseSequence: %d, RecordsLength: %d\n",
 		crc, attributes, lastOffsetDelta, firstTimestamp, maxTimestamp, producerId, producerEpoch, baseSequence, recordsLength)
 	var records []Record
