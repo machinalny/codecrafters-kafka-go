@@ -51,24 +51,6 @@ func (r ApiVersionsRequest) GetHeader() KafkaRequestHeader {
 	return r.Header
 }
 
-type KafkaHeader struct {
-	request_api_key_int_16      []byte
-	request_api_key_decoded     int16
-	request_api_version_int_16  []byte
-	request_api_version_decoded int16
-	correlation_id_int_32       []byte
-	correlation_id_decoded      int32
-	client_id                   string
-	tab_buffer                  string
-}
-
-type KafkaMessage struct {
-	message_size         []byte
-	message_size_decoded int32
-	header               KafkaHeader
-	body                 string
-}
-
 func (b BaseResponse) GetCorrelationId() int32 {
 	return b.CorrelationId
 }
@@ -132,12 +114,54 @@ func (r DescribeTopicPartitions) Encode() []byte {
 	return append(encodeInt32(int32(len(response))), response...)
 }
 
+type Partition struct {
+	ErrorCode	  int16
+	ParitionIndex int32
+	LeaderId      int32
+	LeaderEpoch   int32
+	ReplicaNodes  []int32
+	ISRNodes	  []int32
+	EligibleLeaderReplicas []int32
+	LastKnownELR []int32
+	OfflineReplicas []int32
+}
+
+func (p Partition) encode() []byte {
+	var response []byte
+	response = append(response, encodeInt16(p.ErrorCode)...)
+	response = append(response, encodeInt32(p.ParitionIndex)...)
+	response = append(response, encodeInt32(p.LeaderId)...)
+	response = append(response, encodeInt32(p.LeaderEpoch)...)
+	response = append(response, writeKafkaVarint(len(p.ReplicaNodes)+1)...)
+	for _, node := range p.ReplicaNodes {
+		response = append(response, encodeInt32(node)...)
+	}
+	response = append(response, writeKafkaVarint(len(p.ISRNodes)+1)...)
+	for _, node := range p.ISRNodes {
+		response = append(response, encodeInt32(node)...)
+	}
+	response = append(response, writeKafkaVarint(len(p.EligibleLeaderReplicas)+1)...)
+	for _, node := range p.EligibleLeaderReplicas {
+		response = append(response, encodeInt32(node)...)
+	}
+	response = append(response, writeKafkaVarint(len(p.LastKnownELR)+1)...)
+	for _, node := range p.LastKnownELR {
+		response = append(response, encodeInt32(node)...)
+	}
+	response = append(response, writeKafkaVarint(len(p.OfflineReplicas)+1)...)
+	for _, node := range p.OfflineReplicas {
+		response = append(response, encodeInt32(node)...)
+	}
+	response = append(response, 0x00) // TAG_BUFFER
+	return response
+}
+
 type Topic struct {
 	ErrorCode                 int16
 	TopicName                 string
 	TopicID                   uuid.UUID
 	IsInternal                bool
-	PartitionsArray           int
+	PartitionsArray           []Partition
 	TopicAuthorizedOperations int32
 }
 
@@ -152,7 +176,10 @@ func (t Topic) encode() []byte {
 	} else {
 		response = append(response, 0x00)
 	}
-	response = append(response, writeKafkaVarint(t.PartitionsArray)...)
+	response = append(response, writeKafkaVarint(len(t.PartitionsArray)+1)...)
+	for _, partition := range t.PartitionsArray {
+		response = append(response, partition.encode()...)
+	}
 	response = append(response, encodeInt32(t.TopicAuthorizedOperations)...)
 	response = append(response, 0x00) // TAG_BUFFER
 	return response

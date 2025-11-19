@@ -1,0 +1,211 @@
+package main
+
+import (
+	"fmt"
+	"net"
+	"text/template/parse"
+)
+
+func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
+	apiKeyBytes, _ := readExact(conn, 2)
+	apiVersionBytes, _ := readExact(conn, 2)
+	correlationIdBytes, _ := readExact(conn, 4)
+
+	apiKeyDecoded := decodeInt16(apiKeyBytes)
+	apiVersionDecoded := decodeInt16(apiVersionBytes)
+	correlationIdDecoded := decodeInt32(correlationIdBytes)
+	fmt.Printf("Received Kafka request - ApiKey: %d, ApiVersion: %d, CorrelationId: %d\n", apiKeyDecoded, apiVersionDecoded, correlationIdDecoded)
+
+	clientIdLengthBytes, _ := readExact(conn, 2)
+	clientIdLength := decodeInt16(clientIdLengthBytes)
+	clientIdBytes, _ := readExact(conn, int(clientIdLength)) // -1 for length encoding
+	clientId := string(clientIdBytes)
+	fmt.Printf("ClientId: %s\n", clientId)
+	// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+	_, _ = readExact(conn, 1)
+	fmt.Printf("Finished reading Kafka request header\n")
+
+	return KafkaRequestHeader{
+		ApiKey:        apiKeyDecoded,
+		ApiVersion:    apiVersionDecoded,
+		CorrelationId: correlationIdDecoded,
+		ClientId:      clientId,
+	}
+}
+
+func readApiVersionsRequest(conn net.Conn, header KafkaRequestHeader) ApiVersionsRequest {
+	clientSoftwareVersionLengthBytes, _ := readExact(conn, 1)
+	clientSoftwareVersionLength, _, _ := readKafkaVarint(clientSoftwareVersionLengthBytes)
+	clientSoftwareVersionBytes, _ := readExact(conn, int(clientSoftwareVersionLength-1)) // -1 for length encoding
+	clientSoftwareVersion := string(clientSoftwareVersionBytes)
+
+	// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+	_, _ = readExact(conn, 1)
+
+	return ApiVersionsRequest{
+		BaseRequest: BaseRequest{
+			Header: header,
+		},
+		ClientId:              header.ClientId,
+		ClientSoftwareVersion: clientSoftwareVersion,
+	}
+}
+
+func readTopic(conn net.Conn) string {
+	topicNameLengthBytes, _ := readExact(conn, 1)
+	topicNameLength, _, _ := readKafkaVarint(topicNameLengthBytes)
+	bodyBytes, _ := readExact(conn, int(topicNameLength-1)) // -1 for length encoding
+	return string(bodyBytes)
+}
+
+func readDescribeTopicPartitionsRequest(conn net.Conn, header KafkaRequestHeader) DescribeTopicPartitionsRequest {
+	topicArrayLengthBytes, _ := readExact(conn, 1)
+	topicArrayLength, _, _ := readKafkaVarint(topicArrayLengthBytes)
+
+	var topics []string
+	for i := 0; i < int(topicArrayLength-1); i++ { // -1 for length encoding
+		topic := readTopic(conn)
+		topics = append(topics, topic)
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+		_, _ = readExact(conn, 1)
+	}
+	ResponsePartitionLimitBytes, _ := readExact(conn, 4)
+	responsePartitionLimit := decodeInt32(ResponsePartitionLimitBytes)
+	cursorBytes, _ := readExact(conn, 1)
+	_, _ = readExact(conn, 1) // Read TAG_BUFFER
+	// For simplicity, assuming no additional fields in this request
+	return DescribeTopicPartitionsRequest{
+		BaseRequest: BaseRequest{
+			Header: header,
+		},
+		Topics:                 topics,
+		ResponsePartitionLimit: responsePartitionLimit,
+		NextCursor:             cursorBytes[0],
+	}
+}
+
+func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
+	switch header.ApiKey {
+	case 18:
+		return readApiVersionsRequest(conn, header)
+	case 75:
+		return readDescribeTopicPartitionsRequest(conn, header)
+	default:
+		return NoopKafkaRequest{
+			BaseRequest: BaseRequest{
+				Header: header,
+			},
+		}
+	}
+
+}
+
+func parseRecordValue(data []byte, valueLenght int) (Value, error) {
+	frameVersion := int8(data[0])
+	valueType := int8(data[1])
+	version := int8(data[2])
+	fmt.Printf("Parsed Record Value with FrameVersion %d, Type %d, Version %d\n", frameVersion, valueType, version)
+
+	switch valueType {
+	case 12: // FeatureLevelRecord
+		featureLevelRecord := FeatureLevelRecord{
+			FrameVersion: frameVersion,
+			Type:         valueType,
+			Version:      version,
+		}
+		return featureLevelRecord, nil
+	case 2:
+		topicRecord := TopicRecord{
+			FrameVersion: frameVersion,
+			Type:         valueType,
+			Version:      version,
+		}
+		return topicRecord, nil
+	case 3:
+		partitionRecord := PartitionRecord{
+			FrameVersion: frameVersion,
+			Type:         valueType,
+			Version:      version,
+		}
+		return partitionRecord, nil
+	default:
+		return nil, fmt.Errorf("unknown value type: %d", valueType)
+	}
+}
+
+func parseRecord(data []byte, recordLenght int) (Record, error) {
+	attributes := int8(data[0])
+	timestampDelta, bytesRead, _ := readKafkaVarint(data[1:])
+	offsetDelta, bytesRead, _ := readKafkaVarint(data[1+bytesRead:])
+	keyLength, keyBytesRead, _ := readKafkaVarint(data[1+bytesRead:])
+	key := data[1+bytesRead+keyBytesRead : 1+bytesRead+keyBytesRead+int(keyLength)]
+	valueOffset := 1 + bytesRead + keyBytesRead + int(keyLength)
+	valueLength, valueBytesRead, _ := readKafkaVarint(data[valueOffset:])
+	value, _ := parseRecordValue(data[valueOffset+valueBytesRead:valueOffset+valueBytesRead+int(valueLength)], int(valueLength))
+	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
+		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
+
+	return Record{
+		Attributes:     attributes,
+		TimestampDelta: int(timestampDelta),
+		OffsetDelta:    int(offsetDelta),
+		Key:            key,
+		Value:          value,
+	}, nil
+}
+
+func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
+	partitionLeaderEpoch := decodeInt32(data[0:4])
+	magicByte := decodeInt8(data[4])
+	fmt.Printf("Parsed RecordBatch with PartitionLeaderEpoch %d and MagicByte %d\n", partitionLeaderEpoch, magicByte)
+	crc := decodeInt32(data[5:9])
+	attributes := data[9]
+	lastOffsetDelta := decodeInt32(data[10:14])
+	firstTimestamp := decodeInt64(data[14:22])
+	maxTimestamp := decodeInt64(data[22:30])
+	producerId := decodeInt64(data[30:38])
+	producerEpoch := decodeInt16(data[38:40])
+	baseSequence := decodeInt32(data[40:44])
+	recordsLength := decodeInt32(data[44:48])
+	fmt.Printf("RecordBatch details - CRC: %d, Attributes: %d, LastOffsetDelta: %d, FirstTimestamp: %d, MaxTimestamp: %d, ProducerId: %d, ProducerEpoch: %d, BaseSequence: %d, RecordsLength: %d\n",
+		crc, attributes, lastOffsetDelta, firstTimestamp, maxTimestamp, producerId, producerEpoch, baseSequence, recordsLength)
+	var records []Record
+	offset := 48
+	for offset < 48+int(recordsLength) {
+		recordLength, recordLengthBytesRead, _ := readKafkaVarint(data[offset:])
+		record, _ := parseRecord(data[offset+recordLengthBytesRead:offset+recordLengthBytesRead+int(recordLength)], int(recordLength))
+		records = append(records, record)
+		offset += recordLengthBytesRead + int(recordLength)
+	}
+	return RecordBatch{
+		PartitionLeaderEpoch: partitionLeaderEpoch,
+		MagicByte:            magicByte,
+		CRC:                  crc,
+		Attributes:           int16(attributes),
+		LastOffsetDelta:      lastOffsetDelta,
+		FirstTimestamp:       firstTimestamp,
+		MaxTimestamp:         maxTimestamp,
+		ProducerId:           producerId,
+		ProducerEpoch:        producerEpoch,
+		BaseSequence:         baseSequence,
+		Records:              records,
+	}, nil
+}
+
+func parseClusterMetadataLog(data []byte) ([]RecordBatch, error	) {
+	var recordBatches []RecordBatch
+	offset := 0
+	
+	for offset < len(data) {
+		baseOffset := decodeInt64(data[offset : offset+8])
+		offset += 8
+
+		batchLength := decodeInt32(data[offset : offset+4])
+		offset += 4
+		recordBatch, _ := parseRecordBatch(data[offset : offset+int(batchLength)], int(batchLength))
+		recordBatches = append(recordBatches, recordBatch)
+		offset += int(batchLength)
+		fmt.Printf("Parsed RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
+	}
+	return recordBatches, nil
+}

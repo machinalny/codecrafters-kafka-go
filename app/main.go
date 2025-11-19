@@ -14,6 +14,59 @@ import (
 var _ = net.Listen
 var _ = os.Exit
 
+const CLUSTER_METADATA_LOG_FILE_PATH = "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log"
+
+var Topics TopicsMap = make(TopicsMap)
+
+func loadClusterMetadataLog() ([]RecordBatch, error) {
+	clusterMetadataLogFileReadBuffer, err := os.ReadFile(CLUSTER_METADATA_LOG_FILE_PATH)
+	if err != nil {
+		return nil, err
+	}
+	partitions, err := parseClusterMetadataLog(clusterMetadataLogFileReadBuffer)
+	if err != nil {
+		return nil, err
+	}
+	return partitions, nil
+}
+
+func extractTopicsFromClusterMetadataLog() (TopicsMap, error) {
+	recordBatches, err := loadClusterMetadataLog()
+	if err != nil {
+		return nil, err
+	}
+	topicsMap := make(TopicsMap)
+	for _, recordBatch := range recordBatches {
+		var topic Topic = Topic{}
+		var partitions []Partition = []Partition{}
+		// One record batch can contain multiple records, one topic and multiple partitions assigned to that topic
+		for _, record := range recordBatch.Records {
+			value, ok := record.Value.(TopicRecord)
+			if ok {
+				topic = Topic{
+					TopicName:       value.TopicName,
+					TopicID:         value.TopicId,
+					PartitionsArray: []Partition{},
+				}
+			}
+			partitionValue, ok := record.Value.(PartitionRecord)
+			if ok {
+				partition := Partition{
+					ParitionIndex: partitionValue.ParitionId,
+				}
+				partitions = append(partitions, partition)
+			}
+		}
+		// if no topic found, continue
+		if topic.TopicName == "" {
+			continue
+		}
+		topic.PartitionsArray = partitions
+		topicsMap[topic.TopicName] = topic
+	}
+	return topicsMap, nil
+}
+
 func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4, error) {
 	fmt.Printf("Version received %d\n", apiVersionRequest.Header.ApiVersion)
 	if apiVersionRequest.Header.ApiVersion > 4 || apiVersionRequest.Header.ApiVersion < 0 {
@@ -60,21 +113,28 @@ func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4,
 
 func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (DescribeTopicPartitions, error) {
 	var responseTopics []Topic
+	var errorCode int16 = 0
 	for _, topic := range describeTopicParitions.Topics {
+		if t, ok := Topics[topic]; ok {
+			fmt.Printf("Requested topic partitions for topic: %s\n", topic)
+			responseTopics = append(responseTopics, t)
+			continue
+		}
+		errorCode = 3
 		fmt.Printf("Requested topic partitions for topic: %s\n", topic)
 		responseTopics = append(responseTopics, Topic{
 			TopicName:                 topic,
 			ErrorCode:                 3, // Unknown Topic or Partition
 			TopicID:                   uuid.UUID{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
 			IsInternal:                false,
-			PartitionsArray:           0,
+			PartitionsArray:           []Partition{},
 			TopicAuthorizedOperations: 0})
 	}
 	// For simplicity, we return an empty response here.
 	return DescribeTopicPartitions{
 		BaseResponse: BaseResponse{
 			CorrelationId: describeTopicParitions.Header.CorrelationId,
-			ErrorCode:     3,
+			ErrorCode:     errorCode,
 		},
 		Topics:     responseTopics,
 		NextCursor: 0xff,
@@ -150,7 +210,8 @@ func Serve() {
 var exit = make(chan bool)
 
 func main() {
-
+	Topics, _ = extractTopicsFromClusterMetadataLog()
+	fmt.Printf("Extracted topics: %+v\n", Topics)
 	go Serve()
 	<-exit
 	fmt.Println("Done")
