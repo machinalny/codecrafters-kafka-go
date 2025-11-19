@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"net"
-	"text/template/parse"
 )
 
 func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
