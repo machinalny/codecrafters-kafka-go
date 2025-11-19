@@ -104,13 +104,15 @@ func Server(receivedConn chan net.Conn) {
 	conn := <-receivedConn
 
 	for {
-		_, err := readExact(conn, 4)
+		messageSize, err := readExact(conn, 4)
 		if err == io.EOF {
 			fmt.Println("Client closed connection")
 			break
 		}
 		kafkaHeader := readKafkaRequestHeader(conn)
 		kafkaMessage := readKafkaRequest(conn, kafkaHeader)
+		// Clear buffer
+		_, _ = readExact(conn, int(decodeInt32(messageSize)))
 		processKafkaRequest(kafkaMessage, conn)
 	}
 	conn.Close()
