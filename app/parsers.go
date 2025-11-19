@@ -138,7 +138,10 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	timestampDelta, bytesRead, _ := readKafkaVarint(data[1:])
 	offsetDelta, bytesRead, _ := readKafkaVarint(data[1+bytesRead:])
 	keyLength, keyBytesRead, _ := readKafkaVarint(data[1+bytesRead:])
-	key := data[1+bytesRead+keyBytesRead : 1+bytesRead+keyBytesRead+int(keyLength)]
+	var key []byte
+	if keyLength > 0 {
+		key = data[1+bytesRead+keyBytesRead : 1+bytesRead+keyBytesRead+int(keyLength)]
+	} 
 	valueOffset := 1 + bytesRead + keyBytesRead + int(keyLength)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[valueOffset:])
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
