@@ -158,12 +158,12 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	magicByte := decodeInt8(data[4])
 	fmt.Printf("Parsed RecordBatch with PartitionLeaderEpoch %d and MagicByte %d\n", partitionLeaderEpoch, magicByte)
 	crc := decodeInt32(data[5:9])
-	attributes := data[9]
-	lastOffsetDelta := decodeInt32(data[10:14])
-	firstTimestamp := decodeInt64(data[14:22])
-	maxTimestamp := decodeInt64(data[22:30])
-	producerId := decodeInt64(data[30:38])
-	producerEpoch := decodeInt16(data[38:40])
+	attributes := decodeInt16(data[9:11])
+	lastOffsetDelta := decodeInt32(data[11:15])
+	firstTimestamp := decodeInt64(data[15:23])
+	maxTimestamp := decodeInt64(data[23:31])
+	producerId := decodeInt64(data[31:39])
+	producerEpoch := decodeInt16(data[39:41])
 	baseSequence := decodeInt32(data[40:44])
 	recordsLength := decodeInt32(data[44:48])
 	fmt.Printf("RecordBatch details - CRC: %d, Attributes: %d, LastOffsetDelta: %d, FirstTimestamp: %d, MaxTimestamp: %d, ProducerId: %d, ProducerEpoch: %d, BaseSequence: %d, RecordsLength: %d\n",
