@@ -140,10 +140,10 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	key := data[1+bytesRead+keyBytesRead : 1+bytesRead+keyBytesRead+int(keyLength)]
 	valueOffset := 1 + bytesRead + keyBytesRead + int(keyLength)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[valueOffset:])
-	value, _ := parseRecordValue(data[valueOffset+valueBytesRead:valueOffset+valueBytesRead+int(valueLength)], int(valueLength))
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
 		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
-
+	value, _ := parseRecordValue(data[valueOffset+valueBytesRead:valueOffset+valueBytesRead+int(valueLength)], int(valueLength))
+	fmt.Printf("VALUE %v\n", value)
 	return Record{
 		Attributes:     attributes,
 		TimestampDelta: int(timestampDelta),
@@ -193,17 +193,17 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	}, nil
 }
 
-func parseClusterMetadataLog(data []byte) ([]RecordBatch, error	) {
+func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 	var recordBatches []RecordBatch
 	offset := 0
-	
+
 	for offset < len(data) {
 		baseOffset := decodeInt64(data[offset : offset+8])
 		offset += 8
 
 		batchLength := decodeInt32(data[offset : offset+4])
 		offset += 4
-		recordBatch, _ := parseRecordBatch(data[offset : offset+int(batchLength)], int(batchLength))
+		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)], int(batchLength))
 		recordBatches = append(recordBatches, recordBatch)
 		offset += int(batchLength)
 		fmt.Printf("Parsed RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
