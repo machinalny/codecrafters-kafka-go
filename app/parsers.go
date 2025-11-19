@@ -176,6 +176,7 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 		records = append(records, record)
 		offset += recordLengthBytesRead + int(recordLength)
 	}
+	fmt.Printf("Parsed total %d Records in RecordBatch\n", len(records))
 	return RecordBatch{
 		PartitionLeaderEpoch: partitionLeaderEpoch,
 		MagicByte:            magicByte,
