@@ -169,8 +169,8 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	fmt.Printf("RecordBatch details - CRC: %d, Attributes: %d, LastOffsetDelta: %d, FirstTimestamp: %d, MaxTimestamp: %d, ProducerId: %d, ProducerEpoch: %d, BaseSequence: %d, RecordsLength: %d\n",
 		crc, attributes, lastOffsetDelta, firstTimestamp, maxTimestamp, producerId, producerEpoch, baseSequence, recordsLength)
 	var records []Record
-	offset := 48
-	for offset < 48+int(recordsLength) {
+	offset := 49
+	for offset < 49+int(recordsLength) {
 		recordLength, recordLengthBytesRead, _ := readKafkaVarint(data[offset:])
 		fmt.Printf("Parsed Record with length %d and bytesRead %d\n", recordLength, recordLengthBytesRead)
 		record, _ := parseRecord(data[offset+recordLengthBytesRead:offset+recordLengthBytesRead+int(recordLength)], int(recordLength))
