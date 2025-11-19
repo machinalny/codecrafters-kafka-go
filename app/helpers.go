@@ -72,9 +72,10 @@ func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
 	fmt.Printf("ClientId length: %d\n", clientIdLength)
 	clientIdBytes, _ := readExact(conn, int(clientIdLength-1)) // -1 for length encoding
 	clientId := string(clientIdBytes)
-
+	fmt.Printf("ClientId: %s\n", clientId)
 	// Read TAG_BUFFER (assuming it's a single byte for simplicity)
 	_, _ = readExact(conn, 1)
+	fmt.Printf("Finished reading Kafka request header\n")
 
 	return KafkaRequestHeader{
 		ApiKey:        apiKeyDecoded,
