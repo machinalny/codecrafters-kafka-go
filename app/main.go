@@ -63,12 +63,12 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 	for _, topic := range describeTopicParitions.Topics {
 		fmt.Printf("Requested topic partitions for topic: %s\n", topic)
 		responseTopics = append(responseTopics, Topic{
-			TopicName: topic,
-			ErrorCode: 3, // Unknown Topic or Partition
-			TopicID: uuid.UUID{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-			IsInternal: false,
-			PartitionsArray: 0,
-			TopicAuthorizedOperations: 0,})
+			TopicName:                 topic,
+			ErrorCode:                 3, // Unknown Topic or Partition
+			TopicID:                   uuid.UUID{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+			IsInternal:                false,
+			PartitionsArray:           0,
+			TopicAuthorizedOperations: 0})
 	}
 	// For simplicity, we return an empty response here.
 	return DescribeTopicPartitions{
@@ -76,7 +76,7 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 			CorrelationId: describeTopicParitions.Header.CorrelationId,
 			ErrorCode:     3,
 		},
-		Topics: responseTopics,
+		Topics:     responseTopics,
 		NextCursor: 0xff,
 	}, nil
 }
@@ -104,16 +104,16 @@ func Server(receivedConn chan net.Conn) {
 	conn := <-receivedConn
 
 	for {
-		_, err := readExact(conn, 4)
+		messageSize, err := readExact(conn, 4)
 		if err == io.EOF {
 			fmt.Println("Client closed connection")
 			break
 		}
 		kafkaHeader := readKafkaRequestHeader(conn)
 		kafkaMessage := readKafkaRequest(conn, kafkaHeader)
-		// Clear buffer
-		// _, _ = readExact(conn, int(decodeInt32(messageSize)))
 		processKafkaRequest(kafkaMessage, conn)
+		// Clear buffer
+		_, _ = readExact(conn, int(decodeInt32(messageSize)))
 	}
 	conn.Close()
 	<-receivedConn
