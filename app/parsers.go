@@ -170,6 +170,7 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 		crc, attributes, lastOffsetDelta, firstTimestamp, maxTimestamp, producerId, producerEpoch, baseSequence, recordsLength)
 	var records []Record
 	offset := 49
+	fmt.Print(data)
 	for offset < 49+int(recordsLength) {
 		recordLenghtByte := data[offset]
 		recordLength, recordLengthBytesRead, _ := readKafkaVarint([]byte{recordLenghtByte})
