@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"net"
 )
 
@@ -64,9 +65,11 @@ func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
 	apiKeyDecoded := decodeInt16(apiKeyBytes)
 	apiVersionDecoded := decodeInt16(apiVersionBytes)
 	correlationIdDecoded := decodeInt32(correlationIdBytes)
+	fmt.Printf("Received Kafka request - ApiKey: %d, ApiVersion: %d, CorrelationId: %d\n", apiKeyDecoded, apiVersionDecoded, correlationIdDecoded)
 
 	clientIdLengthBytes, _ := readExact(conn, 1)
 	clientIdLength, _, _ := readKafkaVarint(clientIdLengthBytes)
+	fmt.Printf("ClientId length: %d\n", clientIdLength)
 	clientIdBytes, _ := readExact(conn, int(clientIdLength-1)) // -1 for length encoding
 	clientId := string(clientIdBytes)
 
