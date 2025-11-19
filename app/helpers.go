@@ -70,6 +70,15 @@ func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
 	clientIdLengthBytes, _ := readExact(conn, 1)
 	clientIdLength, _, _ := readKafkaVarint(clientIdLengthBytes)
 	fmt.Printf("ClientId length: %d\n", clientIdLength)
+	if clientIdLength == 1 {
+		// Empty client ID
+		return KafkaRequestHeader{
+			ApiKey:        apiKeyDecoded,
+			ApiVersion:    apiVersionDecoded,
+			CorrelationId: correlationIdDecoded,
+			ClientId:      "",
+		}
+	}
 	clientIdBytes, _ := readExact(conn, int(clientIdLength-1)) // -1 for length encoding
 	clientId := string(clientIdBytes)
 
