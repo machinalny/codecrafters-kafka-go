@@ -231,6 +231,7 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	producerEpoch := decodeInt16(data[39:41])
 	baseSequence := decodeInt32(data[41:45])
 	recordsLength := decodeInt32(data[45:49])
+	fmt.Printf("RECORDS LENGTH %d", recordsLength)
 	var records []Record
 	offset := 49
 	for offset < 49+int(recordsLength) {
