@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"net"
+
+	"github.com/google/uuid"
 )
 
 func readKafkaRequestHeader(conn net.Conn) KafkaRequestHeader {
@@ -104,20 +106,46 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	valueType := int8(data[1])
 	version := int8(data[2])
 	fmt.Printf("Parsed Record Value with FrameVersion %d, Type %d, Version %d\n", frameVersion, valueType, version)
-
+	offset := 3
 	switch valueType {
 	case 12: // FeatureLevelRecord
+		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
+		offset += nameBytesRead
+		nameBytes := data[offset : offset+int(nameLength)]
+		name := string(nameBytes)
+		offset += int(nameLength)
+		featureLevelBytes := data[offset : offset+2]
+		featureLevel := decodeInt16(featureLevelBytes)
+		offset += 2
+		taggedBytes := data[offset:]
+		taggedFieldsCount, _, _ := readKafkaVarint(taggedBytes)
 		featureLevelRecord := FeatureLevelRecord{
-			FrameVersion: frameVersion,
-			Type:         valueType,
-			Version:      version,
+			FrameVersion:      frameVersion,
+			Type:              valueType,
+			Version:           version,
+			Name:              name,
+			FeatureLevel:      featureLevel,
+			TaggedFieldsCount: int(taggedFieldsCount),
 		}
 		return featureLevelRecord, nil
 	case 2:
+		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
+		offset += nameBytesRead
+		nameBytes := data[offset : offset+int(nameLength)]
+		name := string(nameBytes)
+		offset += int(nameLength)
+		topicUuidBytes := data[offset : offset+16]
+		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
+		offset += 16
+		taggedBytes := data[offset:]
+		taggedFieldsCount, _, _ := readKafkaVarint(taggedBytes)
 		topicRecord := TopicRecord{
 			FrameVersion: frameVersion,
 			Type:         valueType,
 			Version:      version,
+			TopicName:    name,
+			TopicId:      topicUuid,
+			TaggedFieldsCount: int(taggedFieldsCount),
 		}
 		return topicRecord, nil
 	case 3:
@@ -148,11 +176,10 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 		key = data[offset : offset+int(keyLength)]
 		offset = offset + int(keyLength)
 
-	} 
+	}
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d\n",
 		attributes, timestampDelta, offsetDelta, keyLength)
-	fmt.Printf("DATA LEFT %v\n", data[offset:])
-	fmt.Printf("Current offset %d\n", offset, )
+	fmt.Printf("Current offset %d\n", offset)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[offset:])
 	offset += valueBytesRead
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",

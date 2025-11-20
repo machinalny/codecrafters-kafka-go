@@ -33,7 +33,6 @@ type TopicRecord struct {
 	FrameVersion        int8
 	Type                int8
 	Version             int8
-	Name                string
 	TopicName           string
 	TopicId             uuid.UUID
 	TopicPartitionCount int32
