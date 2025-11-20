@@ -102,6 +102,7 @@ func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
 }
 
 func parseRecordValue(data []byte, valueLenght int) (Value, error) {
+	fmt.Printf("Value bytes %v\n", data)
 	frameVersion := int8(data[0])
 	valueType := int8(data[1])
 	version := int8(data[2])
