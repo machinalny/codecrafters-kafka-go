@@ -118,7 +118,9 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		featureLevel := decodeInt16(featureLevelBytes)
 		offset += 2
 		taggedBytes := data[offset:]
-		taggedFieldsCount, _, _ := readKafkaVarint(taggedBytes)
+		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
+		offset += bytesRead
+		fmt.Printf("READ %d from %d\n", offset, valueLenght)
 		featureLevelRecord := FeatureLevelRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -138,7 +140,9 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
 		offset += 16
 		taggedBytes := data[offset:]
-		taggedFieldsCount, _, _ := readKafkaVarint(taggedBytes)
+		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
+		offset += bytesRead
+		fmt.Printf("READ %d from %d\n", offset, valueLenght)
 		topicRecord := TopicRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -231,7 +235,7 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	producerEpoch := decodeInt16(data[39:41])
 	baseSequence := decodeInt32(data[41:45])
 	recordsLength := decodeInt32(data[45:49])
-	fmt.Printf("RECORDS LENGTH %d", recordsLength)
+	fmt.Printf("RECORDS LENGTH %d\n", recordsLength)
 	var records []Record
 	offset := 49
 	for range recordsLength {
