@@ -111,7 +111,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 12: // FeatureLevelRecord
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		nameBytes := data[offset : offset+int(nameLength)]
+		nameBytes := data[offset : offset+int(nameLength) - 1]
 		name := string(nameBytes)
 		offset += int(nameLength)
 		featureLevelBytes := data[offset : offset+2]
@@ -131,7 +131,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 2:
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		nameBytes := data[offset : offset+int(nameLength)]
+		nameBytes := data[offset : offset+int(nameLength) - 1]
 		name := string(nameBytes)
 		offset += int(nameLength)
 		topicUuidBytes := data[offset : offset+16]
