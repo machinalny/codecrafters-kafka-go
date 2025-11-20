@@ -232,7 +232,7 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	}, nil
 }
 
-func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
+func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 	partitionLeaderEpoch := decodeInt32(data[0:4])
 	magicByte := decodeInt8(data[4])
 	crc := decodeInt32(data[5:9])
@@ -247,8 +247,10 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	fmt.Printf("RECORDS LENGTH %d\n", recordsLength)
 	var records []Record
 	offset := 49
+	// Print left bytes for debugging
+	fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
 	for range recordsLength {
-		fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLenght)
+		fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLength)
 		recordLength, recordLengthBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += recordLengthBytesRead
 		fmt.Printf("Parsed Record with length %d and bytesRead %d\n", recordLength, recordLengthBytesRead)
