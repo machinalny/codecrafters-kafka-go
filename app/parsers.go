@@ -259,8 +259,13 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 		offset += recordLengthBytesRead
 		// Print record length and bytes read for debugging
 		fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
-		// Print difference of left batch lenght and record length
+		// Print difference of record length and left bytes for debugging
 		fmt.Printf("Remaining bytes in RecordBatch before parsing Record: %d\n", batchLength-offset)
+		// Print what is length of record vs remaining bytes
+		remainingBytes := batchLength - offset
+		fmt.Printf("Record length %d vs Remaining bytes %d\n", recordLength, remainingBytes)
+		// Print total for data length
+		fmt.Printf("Total bytes in RecordBatch: %d\n", len(data))
 		fmt.Printf("Parsed Record with length %d and bytesRead %d\n", recordLength, recordLengthBytesRead)
 		record, _ := parseRecord(data[offset:offset+int(recordLength)], int(recordLength))
 		fmt.Printf("Parsed Record %v\n", record)
