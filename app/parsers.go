@@ -111,7 +111,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 12: // FeatureLevelRecord
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		nameBytes := data[offset : offset+int(nameLength) - 1]
+		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
 		offset += int(nameLength)
 		featureLevelBytes := data[offset : offset+2]
@@ -131,7 +131,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 2:
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		nameBytes := data[offset : offset+int(nameLength) - 1]
+		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
 		offset += int(nameLength)
 		topicUuidBytes := data[offset : offset+16]
@@ -140,19 +140,43 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		taggedBytes := data[offset:]
 		taggedFieldsCount, _, _ := readKafkaVarint(taggedBytes)
 		topicRecord := TopicRecord{
-			FrameVersion: frameVersion,
-			Type:         valueType,
-			Version:      version,
-			TopicName:    name,
-			TopicId:      topicUuid,
+			FrameVersion:      frameVersion,
+			Type:              valueType,
+			Version:           version,
+			TopicName:         name,
+			TopicId:           topicUuid,
 			TaggedFieldsCount: int(taggedFieldsCount),
 		}
 		return topicRecord, nil
 	case 3:
+		paritionIdBytes := data[offset : offset+4]
+		paritionId := decodeInt32(paritionIdBytes)
+		offset += 4
+		topicUuidBytes := data[offset : offset+16]
+		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
+		offset += 16
+		lenghtOfReplicaArrayBytes := data[offset : offset+1]
+		lenghtOfReplicaArray, _, _ := readKafkaVarint(lenghtOfReplicaArrayBytes)
+		offset += 1
+		var replicaArray []int32
+		if lenghtOfReplicaArray > 1 {
+			replicaArrayBytes := data[offset : offset+int((lenghtOfReplicaArray-1)*4)]
+			for i := 0; i < int(lenghtOfReplicaArray-1); i++ {
+				replicaIdBytes := replicaArrayBytes[i*4 : (i+1)*4]
+				replicaId := decodeInt32(replicaIdBytes)
+				replicaArray = append(replicaArray, replicaId)
+			}
+			offset += int((lenghtOfReplicaArray - 1) * 4)
+		}
+
+		// For simplicity, skipping arrays parsing
 		partitionRecord := PartitionRecord{
 			FrameVersion: frameVersion,
 			Type:         valueType,
 			Version:      version,
+			ParitionId:   paritionId,
+			TopicId:      topicUuid,
+			ReplicaArray: replicaArray,
 		}
 		return partitionRecord, nil
 	default:
