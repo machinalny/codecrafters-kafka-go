@@ -249,10 +249,18 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 	offset := 49
 	// Print left bytes for debugging
 	fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
+	// Print current offset and batch length
+	fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLength)
+	// Print difference between batchLength and offset
+	fmt.Printf("Remaining bytes in RecordBatch: %d\n", batchLength-offset)
 	for range recordsLength {
 		fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLength)
 		recordLength, recordLengthBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += recordLengthBytesRead
+		// Print record length and bytes read for debugging
+		fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
+		// Print difference of left batch lenght and record length
+		fmt.Printf("Remaining bytes in RecordBatch before parsing Record: %d\n", batchLength-offset)
 		fmt.Printf("Parsed Record with length %d and bytesRead %d\n", recordLength, recordLengthBytesRead)
 		record, _ := parseRecord(data[offset:offset+int(recordLength)], int(recordLength))
 		fmt.Printf("Parsed Record %v\n", record)
