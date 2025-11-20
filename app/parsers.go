@@ -189,7 +189,6 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 }
 
 func parseRecord(data []byte, recordLenght int) (Record, error) {
-	fmt.Printf("Parsinc RECORD BYTES %v\n", data)
 	offset := 0
 	attributes := int8(data[offset])
 	offset++
@@ -215,6 +214,8 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
 	value, _ := parseRecordValue(data[offset:offset+int(valueLength)], int(valueLength))
 	fmt.Printf("VALUE %v\n", value)
+	headersBytes := data[offset+int(valueLength) : recordLenght]
+	fmt.Printf("HEADERS BYTES %v\n", headersBytes)
 	return Record{
 		Attributes:     attributes,
 		TimestampDelta: int(timestampDelta),
