@@ -136,7 +136,6 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	offset := 0
 	attributes := int8(data[offset])
 	offset++
-	fmt.Printf("Attributes %v", attributes)
 	timestampDelta, bytesRead, _ := readKafkaVarint(data[offset:])
 
 	offset += bytesRead
@@ -152,6 +151,7 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 		attributes, timestampDelta, offsetDelta, keyLength)
 	fmt.Printf("DATA LEFT %v", data[offset:])
 	valueOffset := offset + int(keyLength)
+	fmt.Printf("Current offset %d, valueOffset %d", offset, valueOffset)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[valueOffset:])
 	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
 		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
@@ -169,7 +169,6 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	partitionLeaderEpoch := decodeInt32(data[0:4])
 	magicByte := decodeInt8(data[4])
-	fmt.Printf("Parsed RecordBatch with PartitionLeaderEpoch %d and MagicByte %d\n", partitionLeaderEpoch, magicByte)
 	crc := decodeInt32(data[5:9])
 	attributes := decodeInt16(data[9:11])
 	lastOffsetDelta := decodeInt32(data[11:15])
@@ -179,8 +178,6 @@ func parseRecordBatch(data []byte, batchLenght int) (RecordBatch, error) {
 	producerEpoch := decodeInt16(data[39:41])
 	baseSequence := decodeInt32(data[41:45])
 	recordsLength := decodeInt32(data[45:49])
-	fmt.Printf("RecordBatch details - CRC: %d, Attributes: %d, LastOffsetDelta: %d, FirstTimestamp: %d, MaxTimestamp: %d, ProducerId: %d, ProducerEpoch: %d, BaseSequence: %d, RecordsLength: %d\n",
-		crc, attributes, lastOffsetDelta, firstTimestamp, maxTimestamp, producerId, producerEpoch, baseSequence, recordsLength)
 	var records []Record
 	offset := 49
 	for offset < 49+int(recordsLength) {

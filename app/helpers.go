@@ -49,7 +49,6 @@ func writeKafkaVarint(value int) []byte {
 }
 
 func readKafkaVarint(data []byte) (int64, int, error) {
-	fmt.Print(data)
 	reader := bytes.NewReader(data)
 	value, err := binary.ReadUvarint(reader)
 	if err != nil {
