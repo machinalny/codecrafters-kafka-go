@@ -189,6 +189,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 }
 
 func parseRecord(data []byte, recordLenght int) (Record, error) {
+	fmt.Printf("Parsinc RECORD BYTES %v\n", data)
 	offset := 0
 	attributes := int8(data[offset])
 	offset++
