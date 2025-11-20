@@ -134,14 +134,20 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 2:
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
+		fmt.Printf("Name lenght %d\n", int(nameLength) - 1)
 		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
+		fmt.Printf("name bytes %v\n", nameBytes)
+		fmt.Printf("name %s\n", name)
 		offset += int(nameLength)
 		topicUuidBytes := data[offset : offset+16]
+		fmt.Printf("topicUuidBytes %v\n", topicUuidBytes)
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
+		fmt.Printf("topicUuid %s\n", topicUuid.String())
 		offset += 16
 		taggedBytes := data[offset:]
 		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
+		fmt.Printf("taggedFieldsCount %d\n", taggedFieldsCount)
 		offset += bytesRead
 		fmt.Printf("READ %d from %d\n", offset, valueLenght)
 		topicRecord := TopicRecord{
