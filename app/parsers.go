@@ -214,7 +214,7 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 		offset = offset + int(keyLength)
 
 	}
-	valueLength, valueBytesRead, _ := readKafkaVarint(data[offset:])
+	valueLength, valueBytesRead, _ := readSignedVarint(data[offset:])
 	offset += valueBytesRead
 	value, _ := parseRecordValue(data[offset:offset+int(valueLength)], int(valueLength))
 	headersBytes := data[offset+int(valueLength) : recordLenght]
