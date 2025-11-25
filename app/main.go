@@ -131,7 +131,7 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 			continue
 		}
 		errorCode = 3
-		fmt.Printf("Requested topic partitions for topic: %s\n", topic)
+		fmt.Printf("ERROR: Requested topic partitions for topic: %s\n", topic)
 		responseTopics = append(responseTopics, Topic{
 			TopicName:                 topic,
 			ErrorCode:                 3, // Unknown Topic or Partition
