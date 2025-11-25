@@ -86,6 +86,11 @@ func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4,
 					0,
 					0,
 				},
+				{
+					1,
+					0,
+					0,
+				},
 			},
 			ThrottleTimeMs: 0,
 		}, errors.New("unsupported version")
@@ -103,6 +108,11 @@ func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4,
 			},
 			{
 				75,
+				0,
+				0,
+			},
+			{
+				1,
 				0,
 				0,
 			},

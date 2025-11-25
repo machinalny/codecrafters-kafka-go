@@ -105,7 +105,6 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	frameVersion := int8(data[0])
 	valueType := int8(data[1])
 	version := int8(data[2])
-	fmt.Printf("parseRecordValue > Parsed Record Value with FrameVersion %d, Type %d, Version %d\n", frameVersion, valueType, version)
 	offset := 3
 	switch valueType {
 	case 12: // FeatureLevelRecord
@@ -113,14 +112,13 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		offset += nameBytesRead
 		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
-		offset += int(nameLength)
+		offset += int(nameLength) - 1
 		featureLevelBytes := data[offset : offset+2]
 		featureLevel := decodeInt16(featureLevelBytes)
 		offset += 2
 		taggedBytes := data[offset:]
 		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
 		offset += bytesRead
-		fmt.Printf("parseRecordValue > READ %d from %d\n", offset, valueLenght)
 		featureLevelRecord := FeatureLevelRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -133,22 +131,15 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 2:
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		fmt.Printf("parseRecordValue > Name length %d\n", int(nameLength) - 1)
 		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
-		fmt.Printf("parseRecordValue > name bytes %v\n", nameBytes)
-		fmt.Printf("parseRecordValue > name %s\n", name)
 		offset += int(nameLength) -1
 		topicUuidBytes := data[offset : offset+16]
-		fmt.Printf("parseRecordValue > topicUuidBytes %v\n", topicUuidBytes)
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
-		fmt.Printf("parseRecordValue > topicUuid %s\n", topicUuid.String())
 		offset += 16
 		taggedBytes := data[offset:]
 		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
-		fmt.Printf("parseRecordValue > taggedFieldsCount %d\n", taggedFieldsCount)
 		offset += bytesRead
-		fmt.Printf("parseRecordValue > READ %d from %d\n", offset, valueLenght)
 		topicRecord := TopicRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -169,7 +160,6 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		lenghtOfReplicaArray, _, _ := readKafkaVarint(lenghtOfReplicaArrayBytes)
 		offset += 1
 		var replicaArray []int32
-		fmt.Printf("parseRecordValue > Length of Replica Array %d\n", lenghtOfReplicaArray)
 		if lenghtOfReplicaArray > 1 {
 			replicaArrayBytes := data[offset : offset+int((lenghtOfReplicaArray-1)*4)]
 			for i := 0; i < int(lenghtOfReplicaArray-1); i++ {
@@ -201,13 +191,10 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	offset++
 	timestampDelta, bytesRead, _ := readSignedVarint(data[offset:])
 	offset += bytesRead
-	fmt.Printf("parseRecord > TimestampDelta %d\n", timestampDelta)
 	offsetDelta, bytesRead, _ := readSignedVarint(data[offset:])
 	offset += bytesRead
-	fmt.Printf("parseRecord > OffsetDelta %d\n", offsetDelta)
 	keyLength, keyBytesRead, _ := readSignedVarint(data[offset:])
 	offset += keyBytesRead
-	fmt.Printf("parseRecord > KeyLength %d\n", keyLength)
 	var key []byte
 	if keyLength > 0 {
 		key = data[offset : offset+int(keyLength)]
@@ -257,7 +244,6 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 	for range recordsLength {
 		recordLength, recordLengthBytesRead, _ := readSignedVarint(data[offset:])
 		offset += recordLengthBytesRead
-		fmt.Printf("parseRecordBatch > Parsing Record with length %d\n", recordLength)
 		record, _ := parseRecord(data[offset:offset+int(recordLength)], int(recordLength))
 		fmt.Printf("parseRecordBatch > Parsed Record %v\n", record)
 		records = append(records, record)
