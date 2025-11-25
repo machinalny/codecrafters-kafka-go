@@ -102,11 +102,10 @@ func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
 }
 
 func parseRecordValue(data []byte, valueLenght int) (Value, error) {
-	fmt.Printf("Value bytes %v\n", data)
 	frameVersion := int8(data[0])
 	valueType := int8(data[1])
 	version := int8(data[2])
-	fmt.Printf("Parsed Record Value with FrameVersion %d, Type %d, Version %d\n", frameVersion, valueType, version)
+	fmt.Printf("parseRecordValue > Parsed Record Value with FrameVersion %d, Type %d, Version %d\n", frameVersion, valueType, version)
 	offset := 3
 	switch valueType {
 	case 12: // FeatureLevelRecord
@@ -121,7 +120,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		taggedBytes := data[offset:]
 		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
 		offset += bytesRead
-		fmt.Printf("READ %d from %d\n", offset, valueLenght)
+		fmt.Printf("parseRecordValue > READ %d from %d\n", offset, valueLenght)
 		featureLevelRecord := FeatureLevelRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -134,22 +133,22 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 	case 2:
 		nameLength, nameBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += nameBytesRead
-		fmt.Printf("Name lenght %d\n", int(nameLength) - 1)
+		fmt.Printf("parseRecordValue > Name length %d\n", int(nameLength) - 1)
 		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
-		fmt.Printf("name bytes %v\n", nameBytes)
-		fmt.Printf("name %s\n", name)
+		fmt.Printf("parseRecordValue > name bytes %v\n", nameBytes)
+		fmt.Printf("parseRecordValue > name %s\n", name)
 		offset += int(nameLength)
 		topicUuidBytes := data[offset : offset+16]
-		fmt.Printf("topicUuidBytes %v\n", topicUuidBytes)
+		fmt.Printf("parseRecordValue > topicUuidBytes %v\n", topicUuidBytes)
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
-		fmt.Printf("topicUuid %s\n", topicUuid.String())
+		fmt.Printf("parseRecordValue > topicUuid %s\n", topicUuid.String())
 		offset += 16
 		taggedBytes := data[offset:]
 		taggedFieldsCount, bytesRead, _ := readKafkaVarint(taggedBytes)
-		fmt.Printf("taggedFieldsCount %d\n", taggedFieldsCount)
+		fmt.Printf("parseRecordValue > taggedFieldsCount %d\n", taggedFieldsCount)
 		offset += bytesRead
-		fmt.Printf("READ %d from %d\n", offset, valueLenght)
+		fmt.Printf("parseRecordValue > READ %d from %d\n", offset, valueLenght)
 		topicRecord := TopicRecord{
 			FrameVersion:      frameVersion,
 			Type:              valueType,
@@ -170,6 +169,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		lenghtOfReplicaArray, _, _ := readKafkaVarint(lenghtOfReplicaArrayBytes)
 		offset += 1
 		var replicaArray []int32
+		fmt.Printf("parseRecordValue > Length of Replica Array %d\n", lenghtOfReplicaArray)
 		if lenghtOfReplicaArray > 1 {
 			replicaArrayBytes := data[offset : offset+int((lenghtOfReplicaArray-1)*4)]
 			for i := 0; i < int(lenghtOfReplicaArray-1); i++ {
@@ -200,29 +200,25 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	attributes := int8(data[offset])
 	offset++
 	timestampDelta, bytesRead, _ := readKafkaVarint(data[offset:])
-
 	offset += bytesRead
+	fmt.Printf("parseRecord > TimestampDelta %d\n", timestampDelta)
 	offsetDelta, bytesRead, _ := readSignedVarint(data[offset:])
 	offset += bytesRead
+	fmt.Printf("parseRecord > OffsetDelta %d\n", offsetDelta)
 	keyLength, keyBytesRead, _ := readSignedVarint(data[offset:])
 	offset += keyBytesRead
+	fmt.Printf("parseRecord > KeyLength %d\n", keyLength)
 	var key []byte
 	if keyLength > 0 {
 		key = data[offset : offset+int(keyLength)]
 		offset = offset + int(keyLength)
 
 	}
-	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d\n",
-		attributes, timestampDelta, offsetDelta, keyLength)
-	fmt.Printf("Current offset %d\n", offset)
 	valueLength, valueBytesRead, _ := readKafkaVarint(data[offset:])
 	offset += valueBytesRead
-	fmt.Printf("Parsed Record with Attributes %d, TimestampDelta %d, OffsetDelta %d, KeyLength %d, ValueLength %d\n",
-		attributes, timestampDelta, offsetDelta, keyLength, valueLength)
 	value, _ := parseRecordValue(data[offset:offset+int(valueLength)], int(valueLength))
-	fmt.Printf("VALUE %v\n", value)
 	headersBytes := data[offset+int(valueLength) : recordLenght]
-	fmt.Printf("HEADERS BYTES %v\n", headersBytes)
+	fmt.Printf("parseRecord > HeadersBytes %v\n", headersBytes)
 	return Record{
 		Attributes:     attributes,
 		TimestampDelta: int(timestampDelta),
@@ -244,35 +240,30 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 	producerEpoch := decodeInt16(data[39:41])
 	baseSequence := decodeInt32(data[41:45])
 	recordsLength := decodeInt32(data[45:49])
-	fmt.Printf("RECORDS LENGTH %d\n", recordsLength)
+	fmt.Printf("parseRecordBatch > Parsed RecordBatch\n")
+	fmt.Printf("  PartitionLeaderEpoch: %d\n", partitionLeaderEpoch)
+	fmt.Printf("  MagicByte: %d\n", magicByte)
+	fmt.Printf("  CRC: %d\n", crc)
+	fmt.Printf("  Attributes: %d\n", attributes)
+	fmt.Printf("  LastOffsetDelta: %d\n", lastOffsetDelta)
+	fmt.Printf("  FirstTimestamp: %d\n", firstTimestamp)
+	fmt.Printf("  MaxTimestamp: %d\n", maxTimestamp)
+	fmt.Printf("  ProducerId: %d\n", producerId)
+	fmt.Printf("  ProducerEpoch: %d\n", producerEpoch)
+	fmt.Printf("  BaseSequence: %d\n", baseSequence)
+	fmt.Printf("  RecordsLength: %d\n", recordsLength)
 	var records []Record
 	offset := 49
-	// Print left bytes for debugging
-	fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
-	// Print current offset and batch length
-	fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLength)
-	// Print difference between batchLength and offset
-	fmt.Printf("Remaining bytes in RecordBatch: %d\n", batchLength-offset)
 	for range recordsLength {
-		fmt.Printf("Current RecordBatch offset %d, totalBatch %d\n", offset, batchLength)
 		recordLength, recordLengthBytesRead, _ := readKafkaVarint(data[offset:])
 		offset += recordLengthBytesRead
-		// Print record length and bytes read for debugging
-		fmt.Printf("RecordBatch left bytes %v\n", data[offset:batchLength])
-		// Print difference of record length and left bytes for debugging
-		fmt.Printf("Remaining bytes in RecordBatch before parsing Record: %d\n", batchLength-offset)
-		// Print what is length of record vs remaining bytes
-		remainingBytes := batchLength - offset
-		fmt.Printf("Record length %d vs Remaining bytes %d\n", recordLength, remainingBytes)
-		// Print total for data length
-		fmt.Printf("Total bytes in RecordBatch: %d\n", len(data))
-		fmt.Printf("Parsed Record with length %d and bytesRead %d\n", recordLength, recordLengthBytesRead)
 		record, _ := parseRecord(data[offset:offset+int(recordLength)], int(recordLength))
 		fmt.Printf("Parsed Record %v\n", record)
 		records = append(records, record)
 		offset += int(recordLength)
 	}
-	fmt.Printf("Parsed total %d Records in RecordBatch\n", len(records))
+	fmt.Printf("parseRecordBatch > Finished parsing RecordBatch\n")
+
 	return RecordBatch{
 		PartitionLeaderEpoch: partitionLeaderEpoch,
 		MagicByte:            magicByte,
@@ -298,10 +289,11 @@ func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 
 		batchLength := decodeInt32(data[offset : offset+4])
 		offset += 4
+		fmt.Printf("parseClusterMetadataLog > Parsing RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
+
 		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)], int(batchLength))
 		recordBatches = append(recordBatches, recordBatch)
 		offset += int(batchLength)
-		fmt.Printf("Parsed RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
 	}
 	return recordBatches, nil
 }
