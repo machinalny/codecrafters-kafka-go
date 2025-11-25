@@ -138,7 +138,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		name := string(nameBytes)
 		fmt.Printf("parseRecordValue > name bytes %v\n", nameBytes)
 		fmt.Printf("parseRecordValue > name %s\n", name)
-		offset += int(nameLength)
+		offset += int(nameLength) -1
 		topicUuidBytes := data[offset : offset+16]
 		fmt.Printf("parseRecordValue > topicUuidBytes %v\n", topicUuidBytes)
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
@@ -257,7 +257,6 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 	for range recordsLength {
 		recordLength, recordLengthBytesRead, _ := readSignedVarint(data[offset:])
 		offset += recordLengthBytesRead
-		fmt.Printf("parseRecordBatch > READ %d from %d\n", offset, recordsLength)
 		fmt.Printf("parseRecordBatch > Parsing Record with length %d\n", recordLength)
 		record, _ := parseRecord(data[offset:offset+int(recordLength)], int(recordLength))
 		fmt.Printf("parseRecordBatch > Parsed Record %v\n", record)
