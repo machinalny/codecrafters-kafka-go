@@ -199,7 +199,7 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	offset := 0
 	attributes := int8(data[offset])
 	offset++
-	timestampDelta, bytesRead, _ := readKafkaVarint(data[offset:])
+	timestampDelta, bytesRead, _ := readSignedVarint(data[offset:])
 	offset += bytesRead
 	fmt.Printf("parseRecord > TimestampDelta %d\n", timestampDelta)
 	offsetDelta, bytesRead, _ := readSignedVarint(data[offset:])
