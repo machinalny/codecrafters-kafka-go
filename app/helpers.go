@@ -41,6 +41,12 @@ func encodeInt32(value int32) []byte {
 	return buf
 }
 
+func encodeInt64(value int64) []byte {
+	buf := make([]byte, 8)
+	binary.BigEndian.PutUint64(buf, uint64(value))
+	return buf
+}
+
 func writeKafkaVarint(value int) []byte {
 	buf := make([]byte, binary.MaxVarintLen64)
 	n := binary.PutUvarint(buf, uint64(value))

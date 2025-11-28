@@ -120,24 +120,30 @@ func (r ApiVersionsResponseV4) Encode() []byte {
 }
 
 type FetchPartition struct {
-	PartitionIndex   int32
-	ErrorCode        int16
-	HighWatermark    int64
-	LastStableOffset int64
-	LogStartOffset   int64
+	PartitionIndex       int32
+	ErrorCode            int16
+	HighWatermark        int64
+	LastStableOffset     int64
+	LogStartOffset       int64
+	PrefferedReadReplica int32
+	Records              string
 }
 
 func (p FetchPartition) encode() []byte {
 	var response []byte
 	response = append(response, encodeInt32(p.PartitionIndex)...)
 	response = append(response, encodeInt16(p.ErrorCode)...)
+	response = append(response, encodeInt64(p.HighWatermark)...)
+	response = append(response, encodeInt64(p.LastStableOffset)...)
+	response = append(response, encodeInt64(p.LogStartOffset)...)
+	response = append(response, encodeInt32(p.PrefferedReadReplica)...)
 	response = append(response, 0x00) // TAG_BUFFER
 
 	return response
 }
 
 type FetchResponse struct {
-	TopicID   uuid.UUID
+	TopicID    uuid.UUID
 	Partitions []FetchPartition
 }
 
@@ -150,6 +156,7 @@ func (r FetchResponse) encode() []byte {
 	for _, partition := range r.Partitions {
 		response = append(response, partition.encode()...)
 	}
+	response = append(response, 0x00) // TAG_BUFFER
 
 	response = append(response, 0x00) // TAG_BUFFER
 	return response
@@ -176,7 +183,7 @@ func (r Fetch) Encode() []byte {
 	for _, fetchResponse := range r.Responses {
 		response = append(response, fetchResponse.encode()...)
 	}
-	response = append(response, 0x00) // TAG_BUFFER
+
 
 	// Prepend message size
 	return append(encodeInt32(int32(len(response))), response...)
