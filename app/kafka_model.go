@@ -183,7 +183,8 @@ func (r Fetch) Encode() []byte {
 	for _, fetchResponse := range r.Responses {
 		response = append(response, fetchResponse.encode()...)
 	}
-
+	response = append(response, 0x00) // TAG_BUFFER
+	response = append(response, 0x00) // TAG_BUFFER
 
 	// Prepend message size
 	return append(encodeInt32(int32(len(response))), response...)
