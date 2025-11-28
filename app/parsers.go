@@ -85,6 +85,52 @@ func readDescribeTopicPartitionsRequest(conn net.Conn, header KafkaRequestHeader
 	}
 }
 
+func readFetchPartition(conn net.Conn) FetchPartitionRequest {
+	partitionBytes, _ := readExact(conn, 4)
+	partition := decodeInt32(partitionBytes)
+	currentLeaderEpochBytes, _ := readExact(conn, 4)
+	currentLeaderEpoch := decodeInt32(currentLeaderEpochBytes)
+	fetchOffsetBytes, _ := readExact(conn, 8)
+	fetchOffset := decodeInt64(fetchOffsetBytes)
+	lastFetchedEpochBytes, _ := readExact(conn, 4)
+	lastFetchedEpoch := decodeInt32(lastFetchedEpochBytes)
+	logStartOffsetBytes, _ := readExact(conn, 8)
+	logStartOffset := decodeInt64(logStartOffsetBytes)
+	partitionMaxBytesBytes, _ := readExact(conn, 4)
+	partitionMaxBytes := decodeInt32(partitionMaxBytesBytes)
+	return FetchPartitionRequest{
+		Partition:          partition,
+		CurrentLeaderEpoch: currentLeaderEpoch,
+		FetchOffset:        fetchOffset,
+		LastFetchedEpoch:   lastFetchedEpoch,
+		LogStartOffset:     logStartOffset,
+		PartitionMaxBytes:  partitionMaxBytes,
+	}
+}
+
+func readFetchPartitions(conn net.Conn) []FetchPartitionRequest {
+	topicArrayLengthBytes, _ := readExact(conn, 1)
+	topicArrayLength, _, _ := readKafkaVarint(topicArrayLengthBytes)
+	var fetchPartitions []FetchPartitionRequest
+	for i := 0; i < int(topicArrayLength-1); i++ { // -1 for length encoding
+		fetchPartition := readFetchPartition(conn)
+		fetchPartitions = append(fetchPartitions, fetchPartition)
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+		_, _ = readExact(conn, 1)
+	}
+	return fetchPartitions
+}
+
+func readFethTopic(conn net.Conn) FetchTopic {
+	topicUuidBytes, _ := readExact(conn, 16)
+	topicUuid, _ := uuid.FromBytes(topicUuidBytes)
+	return FetchTopic{
+		TopicId:    topicUuid,
+		Partitions: readFetchPartitions(conn),
+	}
+
+}
+
 func readFetchRequest(conn net.Conn, header KafkaRequestHeader) FetchRequest {
 	maxWaitBytes, _ := readExact(conn, 4)
 	maxWaitMs := decodeInt32(maxWaitBytes)
@@ -98,16 +144,28 @@ func readFetchRequest(conn net.Conn, header KafkaRequestHeader) FetchRequest {
 	sessionId := decodeInt32(sessionIdBytes)
 	sessionEpochBytes, _ := readExact(conn, 4)
 	sessionEpoch := decodeInt32(sessionEpochBytes)
+
+	topicArrayLengthBytes, _ := readExact(conn, 1)
+	topicArrayLength, _, _ := readKafkaVarint(topicArrayLengthBytes)
+
+	var topics []FetchTopic
+	for i := 0; i < int(topicArrayLength-1); i++ { // -1 for length encoding
+		topic := readFethTopic(conn)
+		topics = append(topics, topic)
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+		_, _ = readExact(conn, 1)
+	}
 	return FetchRequest{
-		BaseRequest: BaseRequest{	
+		BaseRequest: BaseRequest{
 			Header: header,
 		},
-		MaxWaitMs: maxWaitMs,
-		MinBytes: minBytes,
-		MaxBytes: maxBytes,
+		MaxWaitMs:      maxWaitMs,
+		MinBytes:       minBytes,
+		MaxBytes:       maxBytes,
 		IsolationLevel: isolationLevel,
-		SessionId: sessionId,
-		SessionEpoch: sessionEpoch,
+		SessionId:      sessionId,
+		SessionEpoch:   sessionEpoch,
+		Topics: topics,
 	}
 }
 
@@ -161,7 +219,7 @@ func parseRecordValue(data []byte, valueLenght int) (Value, error) {
 		offset += nameBytesRead
 		nameBytes := data[offset : offset+int(nameLength)-1]
 		name := string(nameBytes)
-		offset += int(nameLength) -1
+		offset += int(nameLength) - 1
 		topicUuidBytes := data[offset : offset+16]
 		topicUuid, _ := uuid.FromBytes(topicUuidBytes)
 		offset += 16

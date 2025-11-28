@@ -48,7 +48,7 @@ type FetchTopicData struct {
 	partitions int32
 }
 
-type FetchPartition struct {
+type FetchPartitionRequest struct {
 	Partition          int32
 	CurrentLeaderEpoch int32
 	FetchOffset        int64
@@ -59,7 +59,7 @@ type FetchPartition struct {
 
 type FetchTopic struct {
 	TopicId    uuid.UUID
-	Partitions []Partition
+	Partitions []FetchPartitionRequest
 }
 
 type DescribeTopicPartitionsRequest struct {
@@ -119,14 +119,50 @@ func (r ApiVersionsResponseV4) Encode() []byte {
 	return append(encodeInt32(int32(len(response))), response...)
 }
 
+type FetchPartition struct {
+	PartitionIndex   int32
+	ErrorCode        int16
+	HighWatermark    int64
+	LastStableOffset int64
+	LogStartOffset   int64
+}
+
+func (p FetchPartition) encode() []byte {
+	var response []byte
+	response = append(response, encodeInt32(p.PartitionIndex)...)
+	response = append(response, encodeInt16(p.ErrorCode)...)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	return response
+}
+
+type FetchResponse struct {
+	TopicID   uuid.UUID
+	Partitions []FetchPartition
+}
+
+func (r FetchResponse) encode() []byte {
+	var response []byte
+	topicBytes := r.TopicID[:]
+	response = append(response, topicBytes...)
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(r.Partitions)+1)...)
+	for _, partition := range r.Partitions {
+		response = append(response, partition.encode()...)
+	}
+
+	response = append(response, 0x00) // TAG_BUFFER
+	return response
+}
+
 type Fetch struct {
 	BaseResponse
 	ThrottleTimeMs int32
-	SessionId int32
-	// Responses []
+	SessionId      int32
+	Responses      []FetchResponse
 }
 
-func (r Fetch) Encode() []byte{
+func (r Fetch) Encode() []byte {
 	var response []byte
 	response = append(response, encodeInt32(r.CorrelationId)...)
 	// append TAG_BUFFER leftover after headers (assuming it's a single byte for simplicity)
@@ -135,7 +171,11 @@ func (r Fetch) Encode() []byte{
 	response = append(response, encodeInt32(r.ThrottleTimeMs)...)
 	response = append(response, encodeInt16(r.ErrorCode)...)
 	response = append(response, encodeInt32(r.SessionId)...)
-	response = append(response, writeKafkaVarint(1)...)
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(r.Responses)+1)...)
+	for _, fetchResponse := range r.Responses {
+		response = append(response, fetchResponse.encode()...)
+	}
 	response = append(response, 0x00) // TAG_BUFFER
 
 	// Prepend message size

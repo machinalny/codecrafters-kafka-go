@@ -104,3 +104,4 @@ type RecordBatch struct {
 
 
 type TopicsMap map[string]Topic
+type TopicsIdMap map[uuid.UUID]Topic
