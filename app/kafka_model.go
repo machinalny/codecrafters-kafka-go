@@ -30,11 +30,47 @@ func (r NoopKafkaRequest) GetHeader() KafkaRequestHeader {
 	return r.Header
 }
 
+type FetchRequest struct {
+	BaseRequest
+	MaxWaitMs           int32
+	MinBytes            int32
+	MaxBytes            int32
+	IsolationLevel      int8
+	SessionId           int32
+	SessionEpoch        int32
+	Topics              []FetchTopic
+	ForgottenTopicsData []FetchTopicData
+	RackId              string
+}
+
+type FetchTopicData struct {
+	topicId    uuid.UUID
+	partitions int32
+}
+
+type FetchPartition struct {
+	Partition          int32
+	CurrentLeaderEpoch int32
+	FetchOffset        int64
+	LastFetchedEpoch   int32
+	LogStartOffset     int64
+	PartitionMaxBytes  int32
+}
+
+type FetchTopic struct {
+	TopicId    uuid.UUID
+	Partitions []Partition
+}
+
 type DescribeTopicPartitionsRequest struct {
 	BaseRequest
-	Topics     []string
+	Topics                 []string
 	ResponsePartitionLimit int32
-	NextCursor byte
+	NextCursor             byte
+}
+
+func (f FetchRequest) GetHeader() KafkaRequestHeader {
+	return f.Header
 }
 
 func (r DescribeTopicPartitionsRequest) GetHeader() KafkaRequestHeader {
@@ -43,8 +79,8 @@ func (r DescribeTopicPartitionsRequest) GetHeader() KafkaRequestHeader {
 
 type ApiVersionsRequest struct {
 	BaseRequest
-	ClientId string
-	ClientSoftwareVersion string	
+	ClientId              string
+	ClientSoftwareVersion string
 }
 
 func (r ApiVersionsRequest) GetHeader() KafkaRequestHeader {
@@ -83,6 +119,29 @@ func (r ApiVersionsResponseV4) Encode() []byte {
 	return append(encodeInt32(int32(len(response))), response...)
 }
 
+type Fetch struct {
+	BaseResponse
+	ThrottleTimeMs int32
+	SessionId int32
+	// Responses []
+}
+
+func (r Fetch) Encode() []byte{
+	var response []byte
+	response = append(response, encodeInt32(r.CorrelationId)...)
+	// append TAG_BUFFER leftover after headers (assuming it's a single byte for simplicity)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	response = append(response, encodeInt32(r.ThrottleTimeMs)...)
+	response = append(response, encodeInt16(r.ErrorCode)...)
+	response = append(response, encodeInt32(r.SessionId)...)
+	response = append(response, writeKafkaVarint(1)...)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	// Prepend message size
+	return append(encodeInt32(int32(len(response))), response...)
+}
+
 type ApiKey struct {
 	key         int16
 	min_version int16
@@ -115,15 +174,15 @@ func (r DescribeTopicPartitions) Encode() []byte {
 }
 
 type Partition struct {
-	ErrorCode	  int16
-	ParitionIndex int32
-	LeaderId      int32
-	LeaderEpoch   int32
-	ReplicaNodes  []int32
-	ISRNodes	  []int32
+	ErrorCode              int16
+	ParitionIndex          int32
+	LeaderId               int32
+	LeaderEpoch            int32
+	ReplicaNodes           []int32
+	ISRNodes               []int32
 	EligibleLeaderReplicas []int32
-	LastKnownELR []int32
-	OfflineReplicas []int32
+	LastKnownELR           []int32
+	OfflineReplicas        []int32
 }
 
 func (p Partition) encode() []byte {

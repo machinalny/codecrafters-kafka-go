@@ -152,6 +152,19 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 	}, nil
 }
 
+
+func fetch(fetchRequest FetchRequest) (Fetch, error) {
+	return Fetch{
+		BaseResponse: BaseResponse{
+			CorrelationId: fetchRequest.Header.CorrelationId,
+			ErrorCode: 0,
+		},
+		ThrottleTimeMs: 0,
+		SessionId: 0,
+	}, nil
+
+}
+
 func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
 	switch k := kafkaRequest.(type) {
 	case ApiVersionsRequest:
@@ -163,6 +176,12 @@ func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
 	case DescribeTopicPartitionsRequest:
 		fmt.Println("Processing DescribeTopicPartitionsRequest")
 		kafkaResponse, _ := listParitions(k)
+		fmt.Printf("Response %+v\n", kafkaResponse)
+		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
+		conn.Write(kafkaResponse.Encode())
+	case FetchRequest:
+		fmt.Println("Processing FetchRequest")
+		kafkaResponse, _ := fetch(k)
 		fmt.Printf("Response %+v\n", kafkaResponse)
 		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
 		conn.Write(kafkaResponse.Encode())

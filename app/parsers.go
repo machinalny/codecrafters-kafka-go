@@ -85,8 +85,36 @@ func readDescribeTopicPartitionsRequest(conn net.Conn, header KafkaRequestHeader
 	}
 }
 
+func readFetchRequest(conn net.Conn, header KafkaRequestHeader) FetchRequest {
+	maxWaitBytes, _ := readExact(conn, 4)
+	maxWaitMs := decodeInt32(maxWaitBytes)
+	minBytesBytes, _ := readExact(conn, 4)
+	minBytes := decodeInt32(minBytesBytes)
+	maxBytesBytes, _ := readExact(conn, 4)
+	maxBytes := decodeInt32(maxBytesBytes)
+	isolationLevelBytes, _ := readExact(conn, 1)
+	isolationLevel := decodeInt8(isolationLevelBytes[0])
+	sessionIdBytes, _ := readExact(conn, 4)
+	sessionId := decodeInt32(sessionIdBytes)
+	sessionEpochBytes, _ := readExact(conn, 4)
+	sessionEpoch := decodeInt32(sessionEpochBytes)
+	return FetchRequest{
+		BaseRequest: BaseRequest{	
+			Header: header,
+		},
+		MaxWaitMs: maxWaitMs,
+		MinBytes: minBytes,
+		MaxBytes: maxBytes,
+		IsolationLevel: isolationLevel,
+		SessionId: sessionId,
+		SessionEpoch: sessionEpoch,
+	}
+}
+
 func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
 	switch header.ApiKey {
+	case 1:
+		return readFetchRequest(conn, header)
 	case 18:
 		return readApiVersionsRequest(conn, header)
 	case 75:
