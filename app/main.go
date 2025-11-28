@@ -161,13 +161,13 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 	var errorCode int16 = 0
 	for _, topic := range fetchRequest.Topics {
 		if _, ok := TopicsId[topic.TopicId]; ok {
-			fmt.Printf("Requested topic partitions for topic: %s\n", topic)
+			fmt.Printf("Requested topic partitions for topic: %v\n", topic)
 			// topics := []Topic{t}
 			// responseTopics = append(topics, responseTopics...)
 			continue
 		}
 		errorCode = 100
-		fmt.Printf("ERROR: Requested topic partitions for topic: %s\n", topic)
+		fmt.Printf("ERROR: Requested topic partitions for topic: %v\n", topic)
 		responseTopics = append(responseTopics, FetchResponse{
 			TopicID: topic.TopicId,
 			Partitions: []FetchPartition{
@@ -185,6 +185,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 		},
 		ThrottleTimeMs: 0,
 		SessionId: 0,
+		Responses: responseTopics,
 	}, nil
 
 }
