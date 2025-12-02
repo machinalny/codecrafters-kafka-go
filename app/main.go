@@ -164,6 +164,15 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			fmt.Printf("Requested topic partitions for topic: %v\n", topic)
 			// topics := []Topic{t}
 			// responseTopics = append(topics, responseTopics...)
+			responseTopics = append(responseTopics, FetchResponse{
+				TopicID: topic.TopicId,
+				Partitions: []FetchPartition{
+					{
+						PartitionIndex: 0,
+						ErrorCode:      0,
+					},
+				},
+			})
 			continue
 		}
 		errorCode = 100
@@ -171,7 +180,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 		responseTopics = append(responseTopics, FetchResponse{
 			TopicID: topic.TopicId,
 			Partitions: []FetchPartition{
-				FetchPartition{
+				{
 					PartitionIndex: 0,
 					ErrorCode: errorCode,
 				},
