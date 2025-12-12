@@ -18,6 +18,7 @@ const CLUSTER_METADATA_LOG_FILE_PATH = "/tmp/kraft-combined-logs/__cluster_metad
 
 var Topics TopicsMap = make(TopicsMap)
 var TopicsId TopicsIdMap = make(TopicsIdMap)
+var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
 
 func loadClusterMetadataLog() ([]RecordBatch, error) {
 	clusterMetadataLogFileReadBuffer, err := os.ReadFile(CLUSTER_METADATA_LOG_FILE_PATH)
@@ -31,13 +32,14 @@ func loadClusterMetadataLog() ([]RecordBatch, error) {
 	return partitions, nil
 }
 
-func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, error) {
+func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecordsMap, error) {
 	recordBatches, err := loadClusterMetadataLog()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	topicsMap := make(TopicsMap)
 	topicsIdMap := make(TopicsIdMap)
+	topicRecordsMap := make(TopicRecordsMap)
 	for _, recordBatch := range recordBatches {
 		var topic Topic = Topic{}
 		var partitions []Partition = []Partition{}
@@ -66,8 +68,9 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, error) {
 		topic.PartitionsArray = partitions
 		topicsMap[topic.TopicName] = topic
 		topicsIdMap[topic.TopicID] = topic
+		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], recordBatch)
 	}
-	return topicsMap, topicsIdMap, nil
+	return topicsMap, topicsIdMap, topicRecordsMap, nil
 }
 
 func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4, error) {
@@ -162,12 +165,18 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 	for _, topic := range fetchRequest.Topics {
 		if _, ok := TopicsId[topic.TopicId]; ok {
 			fmt.Printf("Requested topic partitions for topic: %v\n", topic)
+			recordsBatch := TopicRecords[topic.TopicId]
+			var records []byte = []byte{}
+			for _, recordBatch := range recordsBatch {
+				records = append(records, recordBatch.RawBytes...)
+			}
 			responseTopics = append(responseTopics, FetchResponse{
 				TopicID: topic.TopicId,
 				Partitions: []FetchPartition{
 					{
 						PartitionIndex: 0,
 						ErrorCode:      0,
+						Records:   records,
 					},
 				},
 			})
@@ -272,7 +281,7 @@ func Serve() {
 var exit = make(chan bool)
 
 func main() {
-	Topics, TopicsId, _ = extractTopicsFromClusterMetadataLog()
+	Topics, TopicsId, TopicRecords, _ = extractTopicsFromClusterMetadataLog()
 	fmt.Printf("Extracted topics: %+v\n", Topics)
 	go Serve()
 	<-exit

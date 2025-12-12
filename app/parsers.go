@@ -349,6 +349,7 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 		ProducerEpoch:        producerEpoch,
 		BaseSequence:         baseSequence,
 		Records:              records,
+		RawBytes:            data[:batchLength],
 	}, nil
 }
 
