@@ -138,12 +138,12 @@ func (p FetchPartition) encode() []byte {
 	response = append(response, encodeInt64(p.LastStableOffset)...)
 	response = append(response, encodeInt64(p.LogStartOffset)...)
 	response = append(response, encodeInt32(p.PrefferedReadReplica)...)
-	// Record batch bytes
-	response = append(response, encodeInt32(int32(p.RecordsBatchLength))...)
+	response = append(response, 0x00) // TAG_BUFFER
+		// Record batch bytes
+	response = append(response, encodeInt32(p.RecordsBatchLength)...)
 	if p.RecordsBatchLength > 0 {
 		response = append(response, p.Records...)
 	}
-	response = append(response, 0x00) // TAG_BUFFER
 
 	return response
 }
