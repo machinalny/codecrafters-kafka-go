@@ -167,9 +167,11 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			fmt.Printf("Requested topic partitions for topic: %v\n", topic)
 			recordsBatch := TopicRecords[topic.TopicId]
 			var records []byte = []byte{}
+			var totalRecordsLength int32 = 0
 			for _, recordBatch := range recordsBatch {
 				fmt.Printf("Adding record batch for topic %v: %+v\n", topic.TopicId, recordBatch)
 				records = append(records, recordBatch.RawBytes...)
+				totalRecordsLength += recordBatch.RawLength
 			}
 			responseTopics = append(responseTopics, FetchResponse{
 				TopicID: topic.TopicId,
@@ -178,6 +180,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 						PartitionIndex: 0,
 						ErrorCode:      0,
 						Records:   records,
+						RecordsBatchLength: totalRecordsLength,
 					},
 				},
 			})
