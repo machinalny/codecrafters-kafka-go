@@ -168,6 +168,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			recordsBatch := TopicRecords[topic.TopicId]
 			var records []byte = []byte{}
 			for _, recordBatch := range recordsBatch {
+				fmt.Printf("Adding record batch for topic %v: %+v\n", topic.TopicId, recordBatch)
 				records = append(records, recordBatch.RawBytes...)
 			}
 			responseTopics = append(responseTopics, FetchResponse{
