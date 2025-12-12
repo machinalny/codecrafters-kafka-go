@@ -301,7 +301,7 @@ func parseRecord(data []byte, recordLenght int) (Record, error) {
 	}, nil
 }
 
-func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
+func parseRecordBatch(data []byte) (RecordBatch, error) {
 	partitionLeaderEpoch := decodeInt32(data[0:4])
 	magicByte := decodeInt8(data[4])
 	crc := decodeInt32(data[5:9])
@@ -364,7 +364,7 @@ func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 		offset += 4
 		fmt.Printf("parseClusterMetadataLog > Parsing RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
 
-		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)], int(batchLength))
+		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)])
 		recordBatch.RawBytes = data[offset-12 : offset+int(batchLength)] // include baseOffset and batchLength bytes
 		recordBatches = append(recordBatches, recordBatch)
 		offset += int(batchLength)

@@ -287,6 +287,8 @@ var exit = make(chan bool)
 func main() {
 	Topics, TopicsId, TopicRecords, _ = extractTopicsFromClusterMetadataLog()
 	fmt.Printf("Extracted topics: %+v\n", Topics)
+	fmt.Print(f"Extracted topics by ID: %+v\n", TopicsId)
+	fmt.Printf("Extracted topic records: %+v\n", TopicRecords)
 	go Serve()
 	<-exit
 	fmt.Println("Done")
