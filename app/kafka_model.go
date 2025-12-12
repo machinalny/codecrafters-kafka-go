@@ -161,7 +161,7 @@ func (r FetchResponse) encode() []byte {
 	for _, partition := range r.Partitions {
 		response = append(response, partition.encode()...)
 	}
-	response = append(response, 0x00) // TAG_BUFFER
+	// response = append(response, 0x00) // TAG_BUFFER
 
 	response = append(response, 0x00) // TAG_BUFFER
 	return response
