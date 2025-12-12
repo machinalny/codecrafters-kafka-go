@@ -349,8 +349,6 @@ func parseRecordBatch(data []byte, batchLength int) (RecordBatch, error) {
 		ProducerEpoch:        producerEpoch,
 		BaseSequence:         baseSequence,
 		Records:              records,
-		RawBytes:            data[:batchLength],
-		RawLength: int32(batchLength),
 	}, nil
 }
 
@@ -367,6 +365,7 @@ func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 		fmt.Printf("parseClusterMetadataLog > Parsing RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
 
 		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)], int(batchLength))
+		recordBatch.RawBytes = data[offset-12 : offset+int(batchLength)] // include baseOffset and batchLength bytes
 		recordBatches = append(recordBatches, recordBatch)
 		offset += int(batchLength)
 	}
