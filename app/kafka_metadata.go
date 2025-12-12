@@ -100,11 +100,9 @@ type RecordBatch struct {
 	ProducerEpoch        int16
 	BaseSequence         int32
 	Records              []Record
-	RawBytes            []byte
+	RawBytes             []byte
+	RawLength            int32
 }
-
-
-
 
 type TopicsMap map[string]Topic
 type TopicsIdMap map[uuid.UUID]Topic
