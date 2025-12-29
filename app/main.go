@@ -21,23 +21,8 @@ var Topics TopicsMap = make(TopicsMap)
 var TopicsId TopicsIdMap = make(TopicsIdMap)
 var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
 
-func listAllDirsInBasePath() ([]string, error) {
-	entries, err := os.ReadDir(BASE_PATH)
-	if err != nil {
-		return nil, err
-	}
-
-	var dirs []string
-	for _, entry := range entries {
-		if entry.IsDir() {
-			dirs = append(dirs, entry.Name())
-		}
-	}
-	return dirs, nil
-}
 
 func loadClusterMetadataLog(path string) ([]RecordBatch, []byte, error) {
-	fmt.Print(listAllDirsInBasePath())
 	fmt.Printf("loadClusterMetadataLog > Parsing %s\n", path)
 	clusterMetadataLogFileReadBuffer, err := os.ReadFile(path)
 	if err != nil {
