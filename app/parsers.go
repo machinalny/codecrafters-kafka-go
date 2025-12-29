@@ -222,6 +222,7 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 }
 
 func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
+	fmt.Printf("Reading Kafka request for ApiKey: %d\n", header.ApiKey)
 	switch header.ApiKey {
 	case 0:
 		return readProduceRequest(conn, header)
