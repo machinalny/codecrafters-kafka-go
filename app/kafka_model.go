@@ -385,6 +385,7 @@ func (p ProducePartitionResponse) encode() []byte {
 	// Compact string encoding (length + 1)
 	response = append(response, writeKafkaVarint(len(p.RecordError)+1)...)
 	response = append(response, []byte(p.RecordError)...)
+	response = append(response, 0x00) // TAG_BUFFER
 	return response
 }
 
