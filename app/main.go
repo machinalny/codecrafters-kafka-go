@@ -21,12 +21,15 @@ var TopicsId TopicsIdMap = make(TopicsIdMap)
 var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
 
 func loadClusterMetadataLog(path string) ([]RecordBatch, error) {
+	fmt.Printf("loadClusterMetadataLog > Parsing %s\n", path)
 	clusterMetadataLogFileReadBuffer, err := os.ReadFile(path)
 	if err != nil {
+		fmt.Printf("Error reading file %s: %v\n", path, err)
 		return nil, err
 	}
 	partitions, err := parseClusterMetadataLog(clusterMetadataLogFileReadBuffer)
 	if err != nil {
+		fmt.Printf("Error parsing cluster metadata log %s: %v\n", path, err)
 		return nil, err
 	}
 	return partitions, nil
