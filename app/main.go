@@ -239,7 +239,7 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 	invalidTopicOrPartition := false
 	// If topic exists and partition index matches requested partition index, it's valid
 	for _, topic := range produceRequest.Topics {
-		if t, ok := TopicsId[topic.TopicId]; ok {
+		if t, ok := Topics[topic.TopicName]; ok {
 			for _, partition := range topic.Partitions {
 				validPartition := false
 				for _, p := range t.PartitionsArray {
@@ -269,7 +269,7 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 		},
 		Responses: []ProduceTopicResponse{
 			{
-				TopicId: produceRequest.Topics[0].TopicId,
+				TopicName: produceRequest.Topics[0].TopicName,
 				Partitions: []ProducePartitionResponse{
 					{
 						PartitionIndex: 0,

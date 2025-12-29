@@ -345,7 +345,7 @@ type ProduceResponse struct {
 }
 
 type ProduceTopicResponse struct {
-	TopicId    uuid.UUID
+	TopicName   string
 	Partitions []ProducePartitionResponse
 }
 
