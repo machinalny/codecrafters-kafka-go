@@ -200,9 +200,9 @@ func readProduceTopic(conn net.Conn) ProduceTopic {
 
 func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest {
 	fmt.Printf("Reading ProduceRequest\n")
-	transactionalId, _ := readExact(conn, 2)
-	transactionalIdLength := decodeInt16(transactionalId)
-	transactionalIdStrBytes, _ := readExact(conn, int(transactionalIdLength)) // -1 for length encoding
+	transactionalId, _ := readExact(conn, 1)
+	transactionalIdLength, _, _ := readKafkaVarint(transactionalId)
+	transactionalIdStrBytes, _ := readExact(conn, int(transactionalIdLength-1)) // -1 for length encoding
 	transactionalIdStr := string(transactionalIdStrBytes)
 
 	acksBytes, _ := readExact(conn, 2)
