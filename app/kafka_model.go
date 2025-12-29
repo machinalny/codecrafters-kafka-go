@@ -125,6 +125,7 @@ type FetchPartition struct {
 	HighWatermark        int64
 	LastStableOffset     int64
 	LogStartOffset       int64
+	AbortedTransactions  []int64
 	PrefferedReadReplica int32
 	RecordsBatchLength   int32
 	Records              []byte
@@ -137,9 +138,15 @@ func (p FetchPartition) encode() []byte {
 	response = append(response, encodeInt64(p.HighWatermark)...)
 	response = append(response, encodeInt64(p.LastStableOffset)...)
 	response = append(response, encodeInt64(p.LogStartOffset)...)
+	if len(p.AbortedTransactions) == 0 {
+		response = append(response, writeKafkaVarint(0)...)
+	} else {
+		response = append(response, writeKafkaVarint(len(p.AbortedTransactions)+1)...)
+		for _, tx := range p.AbortedTransactions {
+			response = append(response, encodeInt64(tx)...)
+		}
+	}
 	response = append(response, encodeInt32(p.PrefferedReadReplica)...)
-	response = append(response, writeKafkaVarint(2)...)
-	response = append(response, writeKafkaVarint(2)...)
 		// Record batch bytes
 	response = append(response, p.Records...)
 	response = append(response, 0x00) // TAG_BUFFER
