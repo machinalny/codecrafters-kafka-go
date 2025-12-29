@@ -178,7 +178,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			var totalRecordsLength int32 = 0
 			for _, recordBatch := range recordsBatch {
 				fmt.Printf("Adding record batch for topic %v: %+v\n", topic.TopicId, recordBatch)
-				records = append(records, recordBatch)
+				records = append(records, recordBatch...)
 				// totalRecordsLength += int32(len(recordBatch))	
 			}
 			responseTopics = append(responseTopics, FetchResponse{
