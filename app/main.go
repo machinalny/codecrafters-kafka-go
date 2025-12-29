@@ -272,7 +272,7 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 				TopicName: produceRequest.Topics[0].TopicName,
 				Partitions: []ProducePartitionResponse{
 					{
-						PartitionIndex: 0,
+						PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
 						ErrorCode:      errorCode,
 						BaseOffset:     0,
 						LogAppendTime:  0,
