@@ -14,13 +14,13 @@ import (
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
+
 const BASE_PATH = "/tmp/kraft-combined-logs/"
-const CLUSTER_METADATA_LOG_FILE_PATH =  BASE_PATH + "__cluster_metadata-0/00000000000000000000.log"
+const CLUSTER_METADATA_LOG_FILE_PATH = BASE_PATH + "__cluster_metadata-0/00000000000000000000.log"
 
 var Topics TopicsMap = make(TopicsMap)
 var TopicsId TopicsIdMap = make(TopicsIdMap)
 var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
-
 
 func loadClusterMetadataLog(path string) ([]RecordBatch, []byte, error) {
 	fmt.Printf("loadClusterMetadataLog > Parsing %s\n", path)
@@ -38,7 +38,7 @@ func loadClusterMetadataLog(path string) ([]RecordBatch, []byte, error) {
 }
 
 func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecordsMap, error) {
-	recordBatches, _,  err := loadClusterMetadataLog(CLUSTER_METADATA_LOG_FILE_PATH)
+	recordBatches, _, err := loadClusterMetadataLog(CLUSTER_METADATA_LOG_FILE_PATH)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -73,6 +73,7 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 		topic.PartitionsArray = partitions
 		topicsMap[topic.TopicName] = topic
 		topicsIdMap[topic.TopicID] = topic
+		// Read topic records from each partition log file
 		for _, partition := range partitions {
 			_, rawMetadatafile, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-" + strconv.Itoa(int(partition.ParitionIndex)) + "/00000000000000000000.log")
 
@@ -80,7 +81,7 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 				fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
 				continue
 			}
-		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile)
+			topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile)
 		}
 	}
 	return topicsMap, topicsIdMap, topicRecordsMap, nil
@@ -110,6 +111,11 @@ func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4,
 					0,
 					16,
 				},
+				{
+					0,
+					0,
+					11,
+				},
 			},
 			ThrottleTimeMs: 0,
 		}, errors.New("unsupported version")
@@ -134,6 +140,11 @@ func verifyVersion(apiVersionRequest ApiVersionsRequest) (ApiVersionsResponseV4,
 				1,
 				0,
 				16,
+			},
+			{
+				0,
+				0,
+				11,
 			},
 		},
 		ThrottleTimeMs: 0,
@@ -172,7 +183,6 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 	}, nil
 }
 
-
 func fetch(fetchRequest FetchRequest) (Fetch, error) {
 	var responseTopics []FetchResponse
 	var errorCode int16 = 0
@@ -185,15 +195,15 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			for _, recordBatch := range recordsBatch {
 				fmt.Printf("Adding record batch for topic %v: %+v\n", topic.TopicId, recordBatch)
 				records = append(records, recordBatch...)
-				// totalRecordsLength += int32(len(recordBatch))	
+				// totalRecordsLength += int32(len(recordBatch))
 			}
 			responseTopics = append(responseTopics, FetchResponse{
 				TopicID: topic.TopicId,
 				Partitions: []FetchPartition{
 					{
-						PartitionIndex: 0,
-						ErrorCode:      0,
-						Records:   records,
+						PartitionIndex:     0,
+						ErrorCode:          0,
+						Records:            records,
 						RecordsBatchLength: totalRecordsLength,
 					},
 				},
@@ -207,7 +217,7 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			Partitions: []FetchPartition{
 				{
 					PartitionIndex: 0,
-					ErrorCode: errorCode,
+					ErrorCode:      errorCode,
 				},
 			},
 		})
@@ -215,11 +225,11 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 	return Fetch{
 		BaseResponse: BaseResponse{
 			CorrelationId: fetchRequest.Header.CorrelationId,
-			ErrorCode: 0,
+			ErrorCode:     0,
 		},
 		ThrottleTimeMs: 0,
-		SessionId: 0,
-		Responses: responseTopics,
+		SessionId:      0,
+		Responses:      responseTopics,
 	}, nil
 
 }
