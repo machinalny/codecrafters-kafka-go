@@ -147,7 +147,7 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 		if t, ok := Topics[topic]; ok {
 			fmt.Printf("Requested topic partitions for topic: %s\n", topic)
 			topics := []Topic{t}
-			responseTopics = append(responseTopics, topics...)
+			responseTopics = append(topics, responseTopics...)
 			continue
 		}
 		errorCode = 3
