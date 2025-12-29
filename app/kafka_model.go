@@ -39,7 +39,7 @@ type ProduceRequest struct {
 }
 
 type ProduceTopic struct {
-	TopicId    uuid.UUID
+	TopicName   string
 	Partitions []ProducePartition
 }
 

@@ -169,6 +169,35 @@ func readFetchRequest(conn net.Conn, header KafkaRequestHeader) FetchRequest {
 	}
 }
 
+func readProduceTopic(conn net.Conn) ProduceTopic {
+	topicNameLengthBytes, _ := readExact(conn, 1)
+	topicNameLength, _, _ := readKafkaVarint(topicNameLengthBytes)
+	topicNameBytes, _ := readExact(conn, int(topicNameLength-1)) // -1 for length encoding
+	topicName := string(topicNameBytes)
+
+	partitionArrayLengthBytes, _ := readExact(conn, 1)
+	partitionArrayLength, _, _ := readKafkaVarint(partitionArrayLengthBytes)
+	var partitions []ProducePartition
+	for i := 0; i < int(partitionArrayLength-1); i++ { // -1 for length encoding
+		partitionBytes, _ := readExact(conn, 4)
+		partitionIndex := decodeInt32(partitionBytes)
+		recordBatchSizeBytes, _ := readExact(conn, 4)
+		recordBatchSize := decodeInt32(recordBatchSizeBytes)
+		batch, _ := readExact(conn, int(recordBatchSize)) // Skip record batch bytes
+		// For simplicity, not implementing RecordBatch parsing
+		partitions = append(partitions, ProducePartition{
+			PartitionIndex: partitionIndex,
+			Records:        batch,
+		})
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+		_, _ = readExact(conn, 1)
+	}
+	return ProduceTopic{
+		TopicName:  topicName,
+		Partitions: partitions,
+	}
+}
+
 func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest {
 	transactionalId, _ := readExact(conn, 2)
 	transactionalIdLength := decodeInt16(transactionalId)
