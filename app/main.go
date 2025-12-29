@@ -274,8 +274,9 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 					{
 						PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
 						ErrorCode:      errorCode,
-						BaseOffset:     0,
-						LogAppendTime:  0,
+						BaseOffset:     -1, // Dummy offset
+						LogAppendTime:  -1, // Dummy log append time
+						LogStartOffset: -1, // Dummy log start offset
 					},
 				},
 			},
