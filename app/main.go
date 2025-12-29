@@ -13,15 +13,15 @@ import (
 // Ensures gofmt doesn't remove the "net" and "os" imports in stage 1 (feel free to remove this!)
 var _ = net.Listen
 var _ = os.Exit
-
-const CLUSTER_METADATA_LOG_FILE_PATH = "/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log"
+const BASE_PATH = "/tmp/kraft-combined-logs/"
+const CLUSTER_METADATA_LOG_FILE_PATH =  BASE_PATH + "__cluster_metadata-0/00000000000000000000.log"
 
 var Topics TopicsMap = make(TopicsMap)
 var TopicsId TopicsIdMap = make(TopicsIdMap)
 var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
 
-func loadClusterMetadataLog() ([]RecordBatch, error) {
-	clusterMetadataLogFileReadBuffer, err := os.ReadFile(CLUSTER_METADATA_LOG_FILE_PATH)
+func loadClusterMetadataLog(path string) ([]RecordBatch, error) {
+	clusterMetadataLogFileReadBuffer, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +33,7 @@ func loadClusterMetadataLog() ([]RecordBatch, error) {
 }
 
 func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecordsMap, error) {
-	recordBatches, err := loadClusterMetadataLog()
+	recordBatches, err := loadClusterMetadataLog(CLUSTER_METADATA_LOG_FILE_PATH)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -68,7 +68,12 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 		topic.PartitionsArray = partitions
 		topicsMap[topic.TopicName] = topic
 		topicsIdMap[topic.TopicID] = topic
-		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], recordBatch)
+		topicBatches, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-0/00000000000000000000.log")
+		if err != nil {
+			fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
+			continue
+		}
+		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], topicBatches...)
 	}
 	return topicsMap, topicsIdMap, topicRecordsMap, nil
 }
