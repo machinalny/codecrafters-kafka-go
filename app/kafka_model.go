@@ -359,8 +359,7 @@ type ProducePartitionResponse struct {
 
 func (t ProduceTopicResponse) encode() []byte {
 	var response []byte
-	topicBytes := t.TopicId[:]
-	response = append(response, topicBytes...)
+	response = append(response, writeKafkaString(t.TopicName)...)
 	// Compact array encoding (length + 1)
 	response = append(response, writeKafkaVarint(len(t.Partitions)+1)...)
 	for _, partition := range t.Partitions {
