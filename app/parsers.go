@@ -184,7 +184,7 @@ func readProduceTopic(conn net.Conn) (ProduceTopic) {
 		partitionIndex := decodeInt32(partitionBytes)
 		recordBatchSizeBytes, _ := readExact(conn, 1)
 		recordBatchSize, _, _:= readKafkaVarint(recordBatchSizeBytes)
-		batch, _ := readExact(conn, int(recordBatchSize)) // Skip record batch bytes
+		batch, _ := readExact(conn, int(recordBatchSize)) 
 		// For simplicity, not implementing RecordBatch parsing
 		partitions = append(partitions, ProducePartition{
 			PartitionIndex: partitionIndex,
@@ -224,6 +224,8 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
 		_, _ = readExact(conn, 1)
 	}
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+	_, _ = readExact(conn, 1)
 	fmt.Printf("Finished reading ProduceRequest\n")
 	// For simplicity, not implementing ProduceRequest parsing
 	return ProduceRequest{
