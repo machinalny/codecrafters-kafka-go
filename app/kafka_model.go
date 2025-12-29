@@ -147,7 +147,7 @@ func (p FetchPartition) encode() []byte {
 		}
 	}
 	response = append(response, encodeInt32(p.PrefferedReadReplica)...)
-	response = append(response, writeKafkaVarint(2)...)
+	response = append(response, writeKafkaVarint(len(p.Records)+1)...)
 		// Record batch bytes
 	response = append(response, p.Records...)
 	response = append(response, 0x00) // TAG_BUFFER
