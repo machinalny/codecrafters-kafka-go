@@ -354,6 +354,8 @@ type ProducePartitionResponse struct {
 	ErrorCode      int16
 	BaseOffset     int64
 	LogAppendTime  int64
+	LogStartOffset int64
+	RecordsErrorArray []byte
 	RecordError    string
 }
 
@@ -376,6 +378,10 @@ func (p ProducePartitionResponse) encode() []byte {
 	response = append(response, encodeInt16(p.ErrorCode)...)
 	response = append(response, encodeInt64(p.BaseOffset)...)
 	response = append(response, encodeInt64(p.LogAppendTime)...)
+	response = append(response, encodeInt64(p.LogStartOffset)...)
+	// Records error array bytes
+	response = append(response, writeKafkaVarint(len(p.RecordsErrorArray)+1)...)
+	response = append(response, p.RecordsErrorArray...)
 	// Compact string encoding (length + 1)
 	response = append(response, writeKafkaVarint(len(p.RecordError)+1)...)
 	response = append(response, []byte(p.RecordError)...)
