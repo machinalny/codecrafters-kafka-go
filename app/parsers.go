@@ -211,7 +211,7 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 	timeoutMs := decodeInt32(timeoutMsBytes)
 	topicArrayLengthBytes, _ := readExact(conn, 1)
 	topicArrayLength, _, _ := readKafkaVarint(topicArrayLengthBytes)
-
+	fmt.Printf("ProduceRequest topic array length: %d\n", topicArrayLength)
 	var topics []ProduceTopic
 	for i := 0; i < int(topicArrayLength-1); i++ { // -1 for length encoding
 		topic := readProduceTopic(conn)
