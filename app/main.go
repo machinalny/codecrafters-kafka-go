@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"strconv"
 
 	"github.com/google/uuid"
 )
@@ -71,12 +72,15 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 		topic.PartitionsArray = partitions
 		topicsMap[topic.TopicName] = topic
 		topicsIdMap[topic.TopicID] = topic
-		_, rawMetadatafile, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-0/00000000000000000000.log")
-		if err != nil {
-			fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
-			continue
-		}
+		for _, partition := range partitions {
+			_, rawMetadatafile, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-" + strconv.Itoa(int(partition.ParitionIndex)) + "/00000000000000000000.log")
+
+			if err != nil {
+				fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
+				continue
+			}
 		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile)
+		}
 	}
 	return topicsMap, topicsIdMap, topicRecordsMap, nil
 }
