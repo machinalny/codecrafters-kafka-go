@@ -20,23 +20,23 @@ var Topics TopicsMap = make(TopicsMap)
 var TopicsId TopicsIdMap = make(TopicsIdMap)
 var TopicRecords TopicRecordsMap = make(TopicRecordsMap)
 
-func loadClusterMetadataLog(path string) ([]RecordBatch, error) {
+func loadClusterMetadataLog(path string) ([]RecordBatch, []byte, error) {
 	fmt.Printf("loadClusterMetadataLog > Parsing %s\n", path)
 	clusterMetadataLogFileReadBuffer, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Printf("Error reading file %s: %v\n", path, err)
-		return nil, err
+		return nil, nil, err
 	}
 	partitions, err := parseClusterMetadataLog(clusterMetadataLogFileReadBuffer)
 	if err != nil {
 		fmt.Printf("Error parsing cluster metadata log %s: %v\n", path, err)
-		return nil, err
+		return nil, nil, err
 	}
-	return partitions, nil
+	return partitions, clusterMetadataLogFileReadBuffer, nil
 }
 
 func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecordsMap, error) {
-	recordBatches, err := loadClusterMetadataLog(CLUSTER_METADATA_LOG_FILE_PATH)
+	recordBatches, _,  err := loadClusterMetadataLog(CLUSTER_METADATA_LOG_FILE_PATH)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -71,12 +71,12 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 		topic.PartitionsArray = partitions
 		topicsMap[topic.TopicName] = topic
 		topicsIdMap[topic.TopicID] = topic
-		topicBatches, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-0/00000000000000000000.log")
+		_, rawMetadatafile, err := loadClusterMetadataLog(BASE_PATH + topic.TopicName + "-0/00000000000000000000.log")
 		if err != nil {
 			fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
 			continue
 		}
-		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], topicBatches...)
+		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile...)
 	}
 	return topicsMap, topicsIdMap, topicRecordsMap, nil
 }
@@ -178,8 +178,8 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 			var totalRecordsLength int32 = 0
 			for _, recordBatch := range recordsBatch {
 				fmt.Printf("Adding record batch for topic %v: %+v\n", topic.TopicId, recordBatch)
-				records = append(records, recordBatch.RawBytes...)
-				totalRecordsLength += recordBatch.RawLength
+				records = append(records, recordBatch)
+				// totalRecordsLength += int32(len(recordBatch))	
 			}
 			responseTopics = append(responseTopics, FetchResponse{
 				TopicID: topic.TopicId,
