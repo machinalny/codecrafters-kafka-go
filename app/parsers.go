@@ -233,7 +233,7 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 		TransactionalId: transactionalIdStr,
 		Acks:            acks,
 		TimeoutMs:       timeoutMs,
-		Topics:          []ProduceTopic{},
+		Topics:          topics,
 	}
 }
 
