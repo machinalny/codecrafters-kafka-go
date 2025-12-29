@@ -199,6 +199,7 @@ func readProduceTopic(conn net.Conn) ProduceTopic {
 }
 
 func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest {
+	fmt.Printf("Reading ProduceRequest\n")
 	transactionalId, _ := readExact(conn, 2)
 	transactionalIdLength := decodeInt16(transactionalId)
 	transactionalIdStrBytes, _ := readExact(conn, int(transactionalIdLength)) // -1 for length encoding
@@ -208,7 +209,17 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 	acks := decodeInt16(acksBytes)
 	timeoutMsBytes, _ := readExact(conn, 4)
 	timeoutMs := decodeInt32(timeoutMsBytes)
+	topicArrayLengthBytes, _ := readExact(conn, 1)
+	topicArrayLength, _, _ := readKafkaVarint(topicArrayLengthBytes)
 
+	var topics []ProduceTopic
+	for i := 0; i < int(topicArrayLength-1); i++ { // -1 for length encoding
+		topic := readProduceTopic(conn)
+		topics = append(topics, topic)
+		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
+		_, _ = readExact(conn, 1)
+	}
+	fmt.Printf("Finished reading ProduceRequest\n")
 	// For simplicity, not implementing ProduceRequest parsing
 	return ProduceRequest{
 		BaseRequest: BaseRequest{
