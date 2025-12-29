@@ -367,7 +367,7 @@ func (t ProduceTopicResponse) encode() []byte {
 	for _, partition := range t.Partitions {
 		response = append(response, partition.encode()...)
 	}
-	// response = append(response, 0x00) // TAG_BUFFER
+	response = append(response, 0x00) // TAG_BUFFER
 
 	return response
 }
