@@ -174,9 +174,10 @@ func readProduceTopic(conn net.Conn) ProduceTopic {
 	topicNameLength, _, _ := readKafkaVarint(topicNameLengthBytes)
 	topicNameBytes, _ := readExact(conn, int(topicNameLength-1)) // -1 for length encoding
 	topicName := string(topicNameBytes)
-
+	fmt.Printf("ProduceTopic name: %s\n", topicName)
 	partitionArrayLengthBytes, _ := readExact(conn, 1)
 	partitionArrayLength, _, _ := readKafkaVarint(partitionArrayLengthBytes)
+	fmt.Printf("ProduceTopic partition array length: %d\n", partitionArrayLength)
 	var partitions []ProducePartition
 	for i := 0; i < int(partitionArrayLength-1); i++ { // -1 for length encoding
 		partitionBytes, _ := readExact(conn, 4)
