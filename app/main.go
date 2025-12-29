@@ -76,7 +76,7 @@ func extractTopicsFromClusterMetadataLog() (TopicsMap, TopicsIdMap, TopicRecords
 			fmt.Printf("Error loading topic log for topic %s: %v\n", topic.TopicName, err)
 			continue
 		}
-		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile...)
+		topicRecordsMap[topic.TopicID] = append(topicRecordsMap[topic.TopicID], rawMetadatafile)
 	}
 	return topicsMap, topicsIdMap, topicRecordsMap, nil
 }
