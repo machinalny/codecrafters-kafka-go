@@ -235,6 +235,54 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 
 }
 
+func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
+	invalidTopicOrPartition := false
+	// If topic exists and partition index matches requested partition index, it's valid
+	for _, topic := range produceRequest.Topics {
+		if t, ok := TopicsId[topic.TopicId]; ok {
+			for _, partition := range topic.Partitions {
+				validPartition := false
+				for _, p := range t.PartitionsArray {
+					if p.ParitionIndex == partition.PartitionIndex {
+						validPartition = true
+						break
+					}
+				}
+				if !validPartition {
+					invalidTopicOrPartition = true
+					break
+				}
+			}
+			continue
+		}
+		invalidTopicOrPartition = true
+	}
+
+	errorCode := int16(0)
+	if invalidTopicOrPartition {
+		errorCode = 3 // Unknown Topic or Partition
+	}
+	return ProduceResponse{
+		BaseResponse: BaseResponse{
+			CorrelationId: produceRequest.Header.CorrelationId,
+			ErrorCode:     0,
+		},
+		Responses: []ProduceTopicResponse{
+			{
+				TopicId: produceRequest.Topics[0].TopicId,
+				Partitions: []ProducePartitionResponse{
+					{
+						PartitionIndex: 0,
+						ErrorCode:      errorCode,
+						BaseOffset:     0,
+						LogAppendTime:  0,
+					},
+				},
+			},
+		},
+	}, nil	
+}
+
 func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
 	switch k := kafkaRequest.(type) {
 	case ApiVersionsRequest:
@@ -252,6 +300,12 @@ func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
 	case FetchRequest:
 		fmt.Println("Processing FetchRequest")
 		kafkaResponse, _ := fetch(k)
+		fmt.Printf("Response %+v\n", kafkaResponse)
+		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
+		conn.Write(kafkaResponse.Encode())
+	case ProduceRequest:
+		fmt.Println("Processing ProduceRequest")
+		kafkaResponse, _ := produce(k)
 		fmt.Printf("Response %+v\n", kafkaResponse)
 		fmt.Printf("Response %+v\n", kafkaResponse.Encode())
 		conn.Write(kafkaResponse.Encode())

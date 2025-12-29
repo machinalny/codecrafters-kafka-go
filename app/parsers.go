@@ -165,12 +165,37 @@ func readFetchRequest(conn net.Conn, header KafkaRequestHeader) FetchRequest {
 		IsolationLevel: isolationLevel,
 		SessionId:      sessionId,
 		SessionEpoch:   sessionEpoch,
-		Topics: topics,
+		Topics:         topics,
+	}
+}
+
+func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest {
+	transactionalId, _ := readExact(conn, 2)
+	transactionalIdLength := decodeInt16(transactionalId)
+	transactionalIdStrBytes, _ := readExact(conn, int(transactionalIdLength)) // -1 for length encoding
+	transactionalIdStr := string(transactionalIdStrBytes)
+
+	acksBytes, _ := readExact(conn, 2)
+	acks := decodeInt16(acksBytes)
+	timeoutMsBytes, _ := readExact(conn, 4)
+	timeoutMs := decodeInt32(timeoutMsBytes)
+
+	// For simplicity, not implementing ProduceRequest parsing
+	return ProduceRequest{
+		BaseRequest: BaseRequest{
+			Header: header,
+		},
+		TransactionalId: transactionalIdStr,
+		Acks:            acks,
+		TimeoutMs:       timeoutMs,
+		Topics:          []ProduceTopic{},
 	}
 }
 
 func readKafkaRequest(conn net.Conn, header KafkaRequestHeader) KafkaRequest {
 	switch header.ApiKey {
+	case 0:
+		return readProduceRequest(conn, header)
 	case 1:
 		return readFetchRequest(conn, header)
 	case 18:
@@ -364,7 +389,7 @@ func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 		offset += 4
 		fmt.Printf("parseClusterMetadataLog > Parsing RecordBatch with baseOffset %d and length %d\n", baseOffset, batchLength)
 
-		recordBatch, _ := parseRecordBatch(data[offset:offset+int(batchLength)])
+		recordBatch, _ := parseRecordBatch(data[offset : offset+int(batchLength)])
 		recordBatch.RawBytes = data[offset-12 : offset+int(batchLength)] // include baseOffset and batchLength bytes
 		recordBatches = append(recordBatches, recordBatch)
 		offset += int(batchLength)

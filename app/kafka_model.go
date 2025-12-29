@@ -30,6 +30,29 @@ func (r NoopKafkaRequest) GetHeader() KafkaRequestHeader {
 	return r.Header
 }
 
+type ProduceRequest struct {
+	BaseRequest
+	TransactionalId string
+	Acks 		  int16
+	TimeoutMs       int32
+	Topics          []ProduceTopic
+}
+
+type ProduceTopic struct {
+	TopicId    uuid.UUID
+	Partitions []ProducePartition
+}
+
+type ProducePartition struct {
+	PartitionIndex int32
+	Records        []byte
+}
+
+
+func (f ProduceRequest) GetHeader() KafkaRequestHeader {
+	return f.Header
+}
+
 type FetchRequest struct {
 	BaseRequest
 	MaxWaitMs           int32
@@ -312,4 +335,67 @@ func (a ApiKey) encode() []byte {
 	response = append(response, encodeInt16(a.max_version)...)
 	response = append(response, 0x00) // TAG_BUFFER
 	return response
+}
+
+
+type ProduceResponse struct {
+	BaseResponse
+	Responses      []ProduceTopicResponse
+	ThrottleTimeMs int32
+}
+
+type ProduceTopicResponse struct {
+	TopicId    uuid.UUID
+	Partitions []ProducePartitionResponse
+}
+
+type ProducePartitionResponse struct {
+	PartitionIndex int32
+	ErrorCode      int16
+	BaseOffset     int64
+	LogAppendTime  int64
+	RecordError    string
+}
+
+func (t ProduceTopicResponse) encode() []byte {
+	var response []byte
+	topicBytes := t.TopicId[:]
+	response = append(response, topicBytes...)
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(t.Partitions)+1)...)
+	for _, partition := range t.Partitions {
+		response = append(response, partition.encode()...)
+	}
+	// response = append(response, 0x00) // TAG_BUFFER
+
+	return response
+}
+
+func (p ProducePartitionResponse) encode() []byte {
+	var response []byte
+	response = append(response, encodeInt32(p.PartitionIndex)...)
+	response = append(response, encodeInt16(p.ErrorCode)...)
+	response = append(response, encodeInt64(p.BaseOffset)...)
+	response = append(response, encodeInt64(p.LogAppendTime)...)
+	// Compact string encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(p.RecordError)+1)...)
+	response = append(response, []byte(p.RecordError)...)
+	return response
+}
+
+func (r ProduceResponse) Encode() []byte {
+	var response []byte
+	response = append(response, encodeInt32(r.CorrelationId)...)
+	response = append(response, 0x00) // TAG_BUFFER
+	
+	// Compact array encoding (length + 1)
+	response = append(response, writeKafkaVarint(len(r.Responses)+1)...)
+	for _, produceResponse := range r.Responses {
+		response = append(response, produceResponse.encode()...)
+	}
+	response = append(response, encodeInt32(r.ThrottleTimeMs)...)
+	response = append(response, 0x00) // TAG_BUFFER
+
+	// Prepend message size
+	return append(encodeInt32(int32(len(response))), response...)
 }
