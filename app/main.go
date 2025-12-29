@@ -159,7 +159,8 @@ func listParitions(describeTopicParitions DescribeTopicPartitionsRequest) (Descr
 			fmt.Printf("Requested topic partitions for topic: %s\n", topic)
 			topics := []Topic{t}
 			// Add in reverse order to preserve order in response
-			responseTopics = append(topics, responseTopics...)
+			// responseTopics = append(topics, responseTopics...)
+			responseTopics = append(responseTopics, topics...)
 			continue
 		}
 		errorCode = 3
