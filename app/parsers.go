@@ -224,8 +224,6 @@ func readProduceRequest(conn net.Conn, header KafkaRequestHeader) ProduceRequest
 		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
 		_, _ = readExact(conn, 1)
 	}
-		// Read TAG_BUFFER (assuming it's a single byte for simplicity)
-	_, _ = readExact(conn, 1)
 	fmt.Printf("Finished reading ProduceRequest\n")
 	// For simplicity, not implementing ProduceRequest parsing
 	return ProduceRequest{
