@@ -442,3 +442,4 @@ func parseClusterMetadataLog(data []byte) ([]RecordBatch, error) {
 	}
 	return recordBatches, nil
 }
+

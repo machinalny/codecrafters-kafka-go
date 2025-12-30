@@ -235,71 +235,83 @@ func fetch(fetchRequest FetchRequest) (Fetch, error) {
 
 }
 
+func produceToLogFile(topic ProduceTopic, partition ProducePartition) error {
+	path := fmt.Sprintf(BASE_PATH + "/%s-%d/00000000000000000000.log", topic.TopicName, partition.PartitionIndex)
+	fmt.Printf("writeTopicLogFile > Writing to log file: %s\n", path)
+	os.MkdirAll(fmt.Sprintf(BASE_PATH+"/%s-%d", topic.TopicName, partition.PartitionIndex), os.ModePerm)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		fmt.Printf("Error opening log file %s: %v\n", path, err)	
+		return err
+	}
+	defer f.Close()
+	_, err = f.Write(partition.Records)
+	if err != nil {
+		fmt.Printf("Error writing to log file %s: %v\n", path, err)
+		return err
+	}
+	return nil
+}
+
 func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 	invalidTopicOrPartition := false
 	// If topic exists and partition index matches requested partition index, it's valid
+	var produceTopicResponses []ProduceTopicResponse = []ProduceTopicResponse{}
 	for _, topic := range produceRequest.Topics {
 		if t, ok := Topics[topic.TopicName]; ok {
+		var producePartitionResponses []ProducePartitionResponse = []ProducePartitionResponse{}
 			for _, partition := range topic.Partitions {
 				validPartition := false
 				for _, p := range t.PartitionsArray {
 					if p.ParitionIndex == partition.PartitionIndex {
 						validPartition = true
-						return ProduceResponse{
-							BaseResponse: BaseResponse{
-								CorrelationId: produceRequest.Header.CorrelationId,
-								ErrorCode:     0,
-							},
-							Responses: []ProduceTopicResponse{
-								{
-									TopicName: produceRequest.Topics[0].TopicName,
-									Partitions: []ProducePartitionResponse{
-										{
-											PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
-											ErrorCode:      0,
-											BaseOffset:     0, // Dummy offset
-											LogAppendTime:  -1, // Dummy log append time
-											LogStartOffset: 0, // Dummy log start offset
-										},
-									},
-								},
-							},
-						}, nil
+						produceToLogFile(topic, partition)
+						producePartitionResponses = append(producePartitionResponses, ProducePartitionResponse{
+							PartitionIndex: partition.PartitionIndex,
+							ErrorCode:      0,
+							BaseOffset:     0,  // Dummy offset
+							LogAppendTime:  -1, // Dummy log append time
+							LogStartOffset: 0,  // Dummy log start offset
+						})
 					}
 				}
 				if !validPartition {
 					invalidTopicOrPartition = true
+					producePartitionResponses = append(producePartitionResponses, ProducePartitionResponse{
+						PartitionIndex: partition.PartitionIndex,
+						ErrorCode:      3, // Unknown Topic or Partition
+						BaseOffset:     -1, // Dummy offset
+						LogAppendTime:  -1, // Dummy log append time
+						LogStartOffset: -1, // Dummy log start offset
+					})
 					break
 				}
 			}
+			produceTopicResponses = append(produceTopicResponses, ProduceTopicResponse{
+				TopicName:  topic.TopicName,
+				Partitions: producePartitionResponses,
+			})
 			continue
 		}
 		invalidTopicOrPartition = true
 	}
 
-	errorCode := int16(0)
 	if invalidTopicOrPartition {
-		errorCode = 3 // Unknown Topic or Partition
+		return ProduceResponse{
+			BaseResponse: BaseResponse{
+				CorrelationId: produceRequest.Header.CorrelationId,
+				ErrorCode:     0,
+			},
+			Responses: produceTopicResponses,
+		}, nil
 	}
+
 	return ProduceResponse{
 		BaseResponse: BaseResponse{
 			CorrelationId: produceRequest.Header.CorrelationId,
 			ErrorCode:     0,
 		},
-		Responses: []ProduceTopicResponse{
-			{
-				TopicName: produceRequest.Topics[0].TopicName,
-				Partitions: []ProducePartitionResponse{
-					{
-						PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
-						ErrorCode:      errorCode,
-						BaseOffset:     -1, // Dummy offset
-						LogAppendTime:  -1, // Dummy log append time
-						LogStartOffset: -1, // Dummy log start offset
-					},
-				},
-			},
-		},
+		Responses: produceTopicResponses,
 	}, nil
 }
 
