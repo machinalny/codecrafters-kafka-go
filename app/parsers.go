@@ -184,7 +184,7 @@ func readProduceTopic(conn net.Conn) (ProduceTopic) {
 		partitionIndex := decodeInt32(partitionBytes)
 		recordBatchSizeBytes, _ := readExact(conn, 1)
 		recordBatchSize, _, _:= readKafkaVarint(recordBatchSizeBytes)
-		batch, _ := readExact(conn, int(recordBatchSize)) 
+		batch, _ := readExact(conn, int(recordBatchSize-1)) 
 		// For simplicity, not implementing RecordBatch parsing
 		partitions = append(partitions, ProducePartition{
 			PartitionIndex: partitionIndex,
