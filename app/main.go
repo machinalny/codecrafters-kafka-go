@@ -302,7 +302,20 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 				CorrelationId: produceRequest.Header.CorrelationId,
 				ErrorCode:     0,
 			},
-			Responses: produceTopicResponses,
+			Responses: []ProduceTopicResponse{
+			{
+				TopicName: produceRequest.Topics[0].TopicName,
+				Partitions: []ProducePartitionResponse{
+					{
+						PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
+						ErrorCode:      3,
+						BaseOffset:     -1, // Dummy offset
+						LogAppendTime:  -1, // Dummy log append time
+						LogStartOffset: -1, // Dummy log start offset
+					},
+				},
+			},
+		},
 		}, nil
 	}
 
