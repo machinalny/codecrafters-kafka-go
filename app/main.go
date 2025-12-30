@@ -308,7 +308,7 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 				Partitions: []ProducePartitionResponse{
 					{
 						PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
-						ErrorCode:      3,
+						ErrorCode:      3, // Unknown Topic or Partition
 						BaseOffset:     -1, // Dummy offset
 						LogAppendTime:  -1, // Dummy log append time
 						LogStartOffset: -1, // Dummy log start offset
