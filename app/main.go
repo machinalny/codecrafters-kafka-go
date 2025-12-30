@@ -245,7 +245,26 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 				for _, p := range t.PartitionsArray {
 					if p.ParitionIndex == partition.PartitionIndex {
 						validPartition = true
-						break
+						return ProduceResponse{
+							BaseResponse: BaseResponse{
+								CorrelationId: produceRequest.Header.CorrelationId,
+								ErrorCode:     0,
+							},
+							Responses: []ProduceTopicResponse{
+								{
+									TopicName: produceRequest.Topics[0].TopicName,
+									Partitions: []ProducePartitionResponse{
+										{
+											PartitionIndex: produceRequest.Topics[0].Partitions[0].PartitionIndex,
+											ErrorCode:      0,
+											BaseOffset:     0, // Dummy offset
+											LogAppendTime:  -1, // Dummy log append time
+											LogStartOffset: 0, // Dummy log start offset
+										},
+									},
+								},
+							},
+						}, nil
 					}
 				}
 				if !validPartition {
@@ -281,7 +300,7 @@ func produce(produceRequest ProduceRequest) (ProduceResponse, error) {
 				},
 			},
 		},
-	}, nil	
+	}, nil
 }
 
 func processKafkaRequest(kafkaRequest KafkaRequest, conn net.Conn) {
